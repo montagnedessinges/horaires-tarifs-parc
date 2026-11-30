@@ -882,7 +882,7 @@ final class Parcs_HT_Advent_Admin {
         foreach ($candidate['contents'] as $content) {
             if (!empty($content['intro_partenaire_fr'])) $warnings[] = 'La présentation propre à une journée remplace la description du partenaire. Utilisez [VIDER] dans intro_partenaire_fr pour retrouver la description partenaire.';
         }
-        return array('candidate'=>$candidate,'counts'=>$counts,'warnings'=>array_values(array_unique($warnings)),'errors'=>array_values(array_unique($errors)),'diff'=>$diff,'confirm_result_changes'=>$confirm_result_changes,'original_hash'=>hash('sha256',wp_json_encode($current)));
+        return array('candidate'=>$candidate,'counts'=>$counts,'warnings'=>array_values(array_unique($warnings)),'errors'=>array_values(array_unique($errors)),'diff'=>$diff,'confirm_result_changes'=>$confirm_result_changes,'import_policy_version'=>2,'original_hash'=>hash('sha256',wp_json_encode($current)));
     }
 
     public static function apply_import() {
@@ -892,7 +892,7 @@ final class Parcs_HT_Advent_Admin {
         $token = isset($_POST['import_token']) ? sanitize_key(wp_unslash($_POST['import_token'])) : '';
         $key = self::import_transient_key($token);
         $report = get_transient($key);
-        if (!is_array($report) || !empty($report['errors']) || !isset($report['candidate'])) wp_die('Rapport d’import invalide ou expiré.');
+        if (!is_array($report) || !empty($report['errors']) || !isset($report['candidate']) || ($report['import_policy_version'] ?? 0) !== 2) wp_die('Rapport d’import invalide, expiré ou antérieur à la mise à jour. Relancez l’analyse.');
         $current = Parcs_HT_Advent::campaign($campaign_id, true);
         if (!$current || !hash_equals((string)$report['original_hash'], hash('sha256',wp_json_encode($current)))) self::redirect($campaign_id,'import',array('advent_notice'=>'import_stale'));
         if (!empty($report['confirm_result_changes']) && (!isset($_POST['confirm_result_changes']) || sanitize_text_field(wp_unslash($_POST['confirm_result_changes'])) !== '1')) wp_die('Confirmez explicitement la modification des résultats.');
