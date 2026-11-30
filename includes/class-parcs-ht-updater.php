@@ -205,7 +205,7 @@ final class Parcs_HT_Updater {
             'redirection' => $is_api ? 0 : 5,
             'stream' => true,
             'filename' => $filename,
-            'headers' => self::headers($is_api),
+            'headers' => self::headers($is_api, $is_api),
         );
         $response = wp_remote_get($url, $args);
         if (is_wp_error($response)) return $response;
@@ -245,7 +245,16 @@ final class Parcs_HT_Updater {
 
         $url = sprintf('https://api.github.com/repos/%s/%s/releases/latest', self::OWNER, self::REPO);
         update_option(self::LAST_CHECK_OPTION, time(), false);
-        $response = wp_remote_get($url, array('timeout'=>6,'headers'=>self::headers(false)));
+        // Public repository: an obsolete optional token must not block releases.
+        $response = wp_remote_get($url, array('timeout'=>6,'headers'=>self::headers(false, false)));
+        $authenticated = false;
+        if (!is_wp_error($response) && in_array((int)wp_remote_retrieve_response_code($response), array(401,403,404), true) && self::has_token()) {
+            $retry = wp_remote_get($url, array('timeout'=>6,'headers'=>self::headers(false)));
+            if (!is_wp_error($retry) && (int)wp_remote_retrieve_response_code($retry) === 200) {
+                $response = $retry;
+                $authenticated = true;
+            }
+        }
         if (is_wp_error($response)) {
             self::$release = $response;
             self::cache_release_error($response->get_error_code(), $response->get_error_message());
@@ -269,6 +278,7 @@ final class Parcs_HT_Updater {
             return self::$release;
         }
 
+        $data['_parcs_ht_authenticated'] = $authenticated;
         set_site_transient(self::RELEASE_CACHE_KEY, $data, self::RELEASE_CACHE_SECONDS);
         self::$release = $data;
         return self::$release;
@@ -304,8 +314,8 @@ final class Parcs_HT_Updater {
 
     private static function asset_download_url($asset) {
         if (!is_array($asset)) return '';
-        // Avec une clé, l'URL API conserve la compatibilité avec un dépôt privé.
-        if (self::has_token() && !empty($asset['url'])) return (string)$asset['url'];
+        // Only use authenticated asset URLs when release discovery required authentication.
+        if (!empty(self::$release['_parcs_ht_authenticated']) && self::has_token() && !empty($asset['url'])) return (string)$asset['url'];
         if (!empty($asset['browser_download_url'])) return (string)$asset['browser_download_url'];
         return !empty($asset['url']) ? (string)$asset['url'] : '';
     }
@@ -319,7 +329,7 @@ final class Parcs_HT_Updater {
         if ($url === '') return new WP_Error('parcs_ht_checksum_missing', 'Le lien SHA-256 de la release est indisponible.');
 
         $is_api = self::is_release_asset_api_url($url);
-        $response = wp_remote_get($url, array('timeout'=>15,'redirection'=>$is_api ? 0 : 5,'headers'=>self::headers($is_api)));
+        $response = wp_remote_get($url, array('timeout'=>15,'redirection'=>$is_api ? 0 : 5,'headers'=>self::headers($is_api, $is_api)));
         if (is_wp_error($response)) return $response;
         $code = (int)wp_remote_retrieve_response_code($response);
         $body = '';
@@ -356,6 +366,17 @@ final class Parcs_HT_Updater {
         $stored = get_option(self::TOKEN_OPTION, '');
         if (is_string($stored) && trim($stored) !== '') return 'wordpress';
         return 'none';
+    }
+
+    public static function has_stored_token() {
+        $stored = get_option(self::TOKEN_OPTION, '');
+        return is_string($stored) && trim($stored) !== '';
+    }
+
+    public static function remove_stored_token() {
+        delete_option(self::TOKEN_OPTION);
+        self::clear_cache();
+        return !self::has_stored_token();
     }
 
     public static function clear_cache() {
@@ -408,13 +429,13 @@ final class Parcs_HT_Updater {
         return is_string($plain) ? $plain : '';
     }
 
-    private static function headers($binary) {
+    private static function headers($binary, $use_token = true) {
         $headers = array(
             'X-GitHub-Api-Version' => '2022-11-28',
             'User-Agent' => 'Horaires-Tarifs-Parc/' . PARCS_HT_VERSION,
             'Accept' => $binary ? 'application/octet-stream' : 'application/vnd.github+json',
         );
-        $token = self::token();
+        $token = $use_token ? self::token() : '';
         if ($token !== '') $headers['Authorization'] = 'Bearer ' . $token;
         return $headers;
     }
