@@ -1,0 +1,21 @@
+name: Avent CSV — tests de synchronisation
+on:
+  pull_request:
+    paths:
+      - 'includes/class-parcs-ht-advent*.php'
+      - 'tests/advent-csv-sync.php'
+      - '.github/workflows/advent-csv-sync.yml'
+permissions:
+  contents: read
+jobs:
+  advent-csv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PHP lint and regression tests
+        run: |
+          php -v
+          php -l includes/class-parcs-ht-advent.php
+          php -l includes/class-parcs-ht-advent-admin.php
+          php -l tests/advent-csv-sync.php
+          php tests/advent-csv-sync.php
