@@ -26,6 +26,7 @@ final class Parcs_HT_Admin_Navigation {
         add_action('admin_init', array(__CLASS__, 'route'), 1);
         add_action('admin_post_parcs_ht_check_updates_1172', array(__CLASS__, 'check_updates'));
         add_action('admin_post_parcs_ht_save_update_preferences_1172', array(__CLASS__, 'save_update_preferences'));
+        add_action('admin_post_parcs_ht_remove_github_token', array(__CLASS__, 'remove_github_token'));
         add_action('admin_head', array(__CLASS__, 'admin_head'));
     }
 
@@ -294,6 +295,13 @@ final class Parcs_HT_Admin_Navigation {
         self::redirect(add_query_arg(array('page'=>self::UPDATES_PAGE, 'saved'=>'1'), admin_url('admin.php')));
     }
 
+    public static function remove_github_token() {
+        if (!current_user_can('update_plugins') || !current_user_can('manage_options')) wp_die('Accès refusé.');
+        check_admin_referer('parcs_ht_remove_github_token');
+        if (!class_exists('Parcs_HT_Updater') || !Parcs_HT_Updater::remove_stored_token()) wp_die('Impossible de supprimer la clé enregistrée dans WordPress.');
+        self::redirect(add_query_arg(array('page'=>self::UPDATES_PAGE, 'token-removed'=>'1'), admin_url('admin.php')));
+    }
+
     public static function updates_page() {
         if (!current_user_can('update_plugins')) return;
         $latest = class_exists('Parcs_HT_Updater') ? Parcs_HT_Updater::latest_version() : '';
@@ -326,7 +334,21 @@ final class Parcs_HT_Admin_Navigation {
                 <label><input type="checkbox" name="auto_update" value="1" <?php checked($auto); ?>> Installer automatiquement les nouvelles versions de cette extension</label>
                 <?php submit_button('Enregistrer', 'secondary', 'submit', false); ?>
             </form>
-            <?php if (class_exists('Parcs_HT_Updater') && Parcs_HT_Updater::has_token()) : ?><p class="description">Une clé GitHub optionnelle est actuellement configurée. Elle n’est pas nécessaire tant que le dépôt reste public.</p><?php endif; ?>
+            <?php if (isset($_GET['token-removed'])) : /* phpcs:ignore WordPress.Security.NonceVerification.Recommended -- message visuel uniquement. */ ?><div class="notice notice-success inline"><p>La clé enregistrée dans WordPress a été supprimée.</p></div><?php endif; ?>
+            <?php if (class_exists('Parcs_HT_Updater') && current_user_can('manage_options')) : ?>
+                <section class="htp-card"><h2>Clé GitHub facultative</h2>
+                    <p>Les releases publiques sont consultées sans clé en priorité.</p>
+                    <?php if (Parcs_HT_Updater::has_stored_token()) : ?>
+                        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                            <input type="hidden" name="action" value="parcs_ht_remove_github_token">
+                            <?php wp_nonce_field('parcs_ht_remove_github_token'); ?>
+                            <p>Une ancienne clé est enregistrée dans WordPress. Sa suppression ne modifie pas les données du parc.</p>
+                            <?php submit_button('Supprimer la clé GitHub enregistrée', 'secondary', 'submit', false); ?>
+                        </form>
+                    <?php else : ?><p>Aucune clé enregistrée dans WordPress.</p><?php endif; ?>
+                    <?php if (in_array(Parcs_HT_Updater::token_source(), array('constant','environment'), true)) : ?><p>Une clé est fournie par la configuration du serveur. Elle ne peut pas être supprimée depuis WordPress.</p><?php endif; ?>
+                </section>
+            <?php endif; ?>
         </div>
         <?php
     }
