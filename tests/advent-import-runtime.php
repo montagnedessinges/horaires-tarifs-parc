@@ -76,7 +76,7 @@ foreach (array('mds', 'fds') as $park) {
         ai_check(strpos($post, 'Rappel provisoire') === false, 'Provisional rules excluded from social');
     }
     $media = ai_call('analyze_import', $rows, $next, true);
-    ai_check($media['candidate']['partners']['demo']['logo_url'] === 'https://example.test/new.png', 'Explicit media replacement');
+    ai_check($media['candidate']['partners']['demo']['logo_url'] === 'https://example.test/old.png', 'Media preserved even with legacy import flag');
     $clear = array_merge($base, array('partenaire_id'=>'demo','description_fr'=>'[VIDER]','instagram_handle'=>'[VIDER]','facebook_slug'=>'[VIDER]','logo_url'=>''));
     $cleared = ai_call('analyze_import', array($clear), $next, true)['candidate'];
     ai_check($cleared['partners']['demo']['description_fr'] === '' && $cleared['partners']['demo']['logo_url'] === 'https://example.test/old.png', 'Explicit clear and empty media preservation');

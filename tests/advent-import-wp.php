@@ -29,17 +29,25 @@ foreach (array('fds','mds') as $park) {
         $_POST = array('campaign_id'=>'2026','import_token'=>$token);
         $_REQUEST['_wpnonce'] = wp_create_nonce('parcs_ht_advent_apply_import');
         $before = Parcs_HT_Advent::store();
+        $unchanged = $report['candidate'] === $current;
+        global $wpdb;
+        $backup_query = $wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like('parcs_ht_advent_backup_2026_') . '%');
+        $before_names = $wpdb->get_col($backup_query);
         try { Parcs_HT_Advent_Admin::apply_import(); throw new RuntimeException('Expected redirect'); }
-        catch (Advent_Test_Redirect $redirect) { advent_wp_check(strpos($redirect->getMessage(),'advent_notice=imported') !== false, 'Import success redirect'); }
+        catch (Advent_Test_Redirect $redirect) { advent_wp_check(strpos($redirect->getMessage(), $unchanged ? 'advent_notice=import_unchanged' : 'advent_notice=imported') !== false, 'Import success redirect'); }
         $current = Parcs_HT_Advent::campaign('2026',true);
         advent_wp_check($current['partners']['demo']['description_fr'] === $description, 'Real handler persisted description');
         advent_wp_check(Parcs_HT_Advent::store()['campaigns']['2027'] === $before['campaigns']['2027'], 'Real handler preserves other year');
         advent_wp_check(get_transient($key) === false, 'Applied token deleted');
-        global $wpdb;
-        $names = $wpdb->get_col($wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like('parcs_ht_advent_backup_2026_') . '%'));
-        $found = false;
-        foreach ($names as $name) if (get_option($name) === $before) $found = true;
-        advent_wp_check($found, 'Exact preimport backup exists');
+        $names = $wpdb->get_col($backup_query);
+        $new_names = array_diff($names, $before_names);
+        if ($unchanged) {
+            advent_wp_check(!$new_names && Parcs_HT_Advent::store() === $before, 'Identical import creates no backup and changes no data');
+        } else {
+            $found = false;
+            foreach ($new_names as $name) if (get_option($name) === $before) $found = true;
+            advent_wp_check($found, 'Exact new preimport backup exists');
+        }
     }
     $report = $analyze->invoke(null,$rows,$current);
     set_transient($key,$report,1800);

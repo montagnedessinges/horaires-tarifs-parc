@@ -132,6 +132,7 @@ final class Parcs_HT_Advent_Admin {
             'result_saved'=>'Le résultat a été enregistré sans publication automatique.',
             'result_published'=>'Le résultat est publié ; il restera masqué jusqu’à son heure de révélation.',
             'imported'=>'La mise à jour intelligente a été appliquée.',
+            'import_unchanged'=>'Aucune différence : aucune donnée modifiée.',
             'import_stale'=>'La campagne a changé depuis l’aperçu de l’import. Relancez l’analyse.',
         );
         if (isset($messages[$notice])) echo '<div class="notice notice-success is-dismissible"><p>' . esc_html($messages[$notice]) . '</p></div>';
@@ -424,14 +425,14 @@ final class Parcs_HT_Advent_Admin {
         <section class="htp-advent-card"><h2>Import / export — complet et sécurisé</h2><p>Les partenaires, les 24 journées, les textes, le règlement, les traductions et les libellés sont importables. Les médias déjà choisis dans WordPress sont conservés. L’analyse n’écrit rien : vérifiez le détail avant validation.</p>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="htp-advent-inline-form"><input type="hidden" name="action" value="parcs_ht_advent_export_csv"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign['campagne_id']); ?>"><?php wp_nonce_field('parcs_ht_advent_export_csv'); ?><button class="button" type="submit">Télécharger l’export complet (sauvegarde CSV)</button></form>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="htp-advent-inline-form"><input type="hidden" name="action" value="parcs_ht_advent_csv_template"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign['campagne_id']); ?>"><?php wp_nonce_field('parcs_ht_advent_csv_template'); ?><button class="button" type="submit">Télécharger le modèle CSV</button></form>
-            <form method="post" enctype="multipart/form-data" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="parcs_ht_advent_import_csv"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign['campagne_id']); ?>"><?php wp_nonce_field('parcs_ht_advent_import_csv'); ?><p><input type="file" name="advent_csv" accept=".csv,text/csv" required> <label><input type="checkbox" name="import_media" value="1"> Autoriser les URL médias non vides (remplacement explicite)</label> <button class="button button-primary" type="submit">Analyser sans écrire</button></p></form>
-            <details><summary>Format attendu / aide IA</summary><p>Le fichier doit utiliser <code>schema_version = 3</code>, le <code>parc_code</code> de cette installation et le même <code>campagne_id</code>. Les identifiants stables pilotent les mises à jour. Cellule vide ou colonne absente : conserver. [VIDER] : vider uniquement un texte ou lien autorisé. Les médias sont conservés sauf option explicite d’import des URL non vides ; aucune suppression de média par CSV. Le statut de publication se règle manuellement.</p><textarea readonly rows="5">Crée un CSV UTF-8 séparé par des points-virgules conforme au référentiel Calendrier de l’Avent schema_version 3. Utilise exactement les colonnes du modèle officiel et conserve les identifiants stables campagne_id, partenaire_id, contenu_id et resultat_id.</textarea></details>
+            <form method="post" enctype="multipart/form-data" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="parcs_ht_advent_import_csv"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign['campagne_id']); ?>"><?php wp_nonce_field('parcs_ht_advent_import_csv'); ?><p><input type="file" name="advent_csv" accept=".csv,text/csv" required> <span>Photos et logos conservés (gestion manuelle dans WordPress).</span> <button class="button button-primary" type="submit">Analyser sans écrire</button></p></form>
+            <details><summary>Format attendu / aide IA</summary><p>Le fichier doit utiliser <code>schema_version = 3</code>, le <code>parc_code</code> de cette installation et le même <code>campagne_id</code>. Les identifiants stables pilotent les mises à jour. Cellule vide ou colonne absente : conserver. [VIDER] : effacer explicitement un champ facultatif autorisé (réponses C/D, textes, gagnants, liens). Les médias sont toujours conservés. Les résultats peuvent revenir au statut brouillon ou prêt avec confirmation ; leur publication reste manuelle. Ne jamais importer de coordonnées privées.</p><textarea readonly rows="5">Crée un CSV UTF-8 séparé par des points-virgules conforme au référentiel Calendrier de l’Avent schema_version 3. Utilise exactement les colonnes du modèle officiel et conserve les identifiants stables campagne_id, partenaire_id, contenu_id et resultat_id.</textarea></details>
         <?php if (is_array($report)) : $counts = $report['counts']; ?>
             <div class="htp-advent-import-report"><h3>Aperçu avant validation</h3><p><strong><?php echo esc_html((string)$counts['create']); ?></strong> créations · <strong><?php echo esc_html((string)$counts['modify']); ?></strong> modifications · <strong><?php echo esc_html((string)$counts['same']); ?></strong> inchangés</p>
                 <?php if ($report['warnings']) : ?><h4>Avertissements</h4><ul><?php foreach ($report['warnings'] as $message) echo '<li>' . esc_html($message) . '</li>'; ?></ul><?php endif; ?>
                 <?php if (!empty($report['diff'])) : ?><h4>Détail des changements</h4><table class="widefat striped"><thead><tr><th>Élément</th><th>Identifiant</th><th>Action</th><th>Champs modifiés</th></tr></thead><tbody><?php foreach (array_slice($report['diff'], 0, 100) as $item) : ?><tr><td><?php echo esc_html($item['type']); ?></td><td><code><?php echo esc_html($item['id']); ?></code></td><td><?php echo esc_html($item['action']); ?></td><td><?php echo esc_html(implode(', ', $item['fields'])); ?><details><summary>Avant / après</summary><pre><?php echo esc_html(wp_json_encode(array('avant'=>$item['before'],'après'=>$item['after']), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)); ?></pre></details></td></tr><?php endforeach; ?></tbody></table><?php endif; ?>
                 <?php if ($report['errors']) : ?><h4>Erreurs</h4><ul><?php foreach ($report['errors'] as $message) echo '<li>' . esc_html($message) . '</li>'; ?></ul><?php else : ?>
-                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="parcs_ht_advent_apply_import"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign['campagne_id']); ?>"><input type="hidden" name="import_token" value="<?php echo esc_attr($token); ?>"><?php wp_nonce_field('parcs_ht_advent_apply_import'); ?><button class="button button-primary" type="submit">Appliquer la mise à jour intelligente</button></form>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><input type="hidden" name="action" value="parcs_ht_advent_apply_import"><input type="hidden" name="campaign_id" value="<?php echo esc_attr($campaign['campagne_id']); ?>"><input type="hidden" name="import_token" value="<?php echo esc_attr($token); ?>"><?php wp_nonce_field('parcs_ht_advent_apply_import'); ?><?php if (!empty($report['confirm_result_changes'])) : ?><p><label><input type="checkbox" name="confirm_result_changes" value="1" required> Je confirme les suppressions de gagnants, modifications de résultats publiés ou changements de statut indiqués dans l’aperçu.</label></p><?php endif; ?><button class="button button-primary" type="submit">Appliquer la mise à jour intelligente</button></form>
                 <?php endif; ?>
             </div>
         <?php endif; ?></section>
@@ -640,7 +641,7 @@ final class Parcs_HT_Advent_Admin {
         if ($tmp === '' || !is_uploaded_file($tmp)) self::redirect($campaign_id, 'import', array('advent_error'=>'Fichier temporaire invalide.'));
         $rows = self::read_csv($tmp);
         if (is_wp_error($rows)) self::redirect($campaign_id, 'import', array('advent_error'=>$rows->get_error_message()));
-        $report = self::analyze_import($rows, $current, isset($_POST['import_media']) && sanitize_text_field(wp_unslash($_POST['import_media'])) === '1');
+        $report = self::analyze_import($rows, $current);
         $token = sanitize_key(wp_generate_password(16, false, false));
         set_transient(self::import_transient_key($token), $report, 30 * MINUTE_IN_SECONDS);
         self::redirect($campaign_id, 'import', array('import_token'=>$token));
@@ -682,20 +683,14 @@ final class Parcs_HT_Advent_Admin {
     }
 
     private static function clearable_field($field) {
-        return in_array($field, array('description_fr','hashtags','instagram_handle','instagram_url_override','facebook_slug','facebook_url_override','site_url','intro_partenaire_fr','intro_question_fr','texte_post_override_fr','reglement_complet_fr','reglement_quotidien_fr','page_reglement_url','hashtags_defaut','texte'), true);
+        return in_array($field, array('description_fr','hashtags','instagram_handle','instagram_url_override','facebook_slug','facebook_url_override','site_url','intro_partenaire_fr','intro_question_fr','texte_post_override_fr','reglement_complet_fr','reglement_quotidien_fr','page_reglement_url','hashtags_defaut','texte','reponse_c_fr','reponse_d_fr','explication_reponse_fr','rappel_grand_jeu_override_fr','gagnant_facebook','gagnant_instagram','texte_resultat_override_fr','story_resultat_override_fr','facebook_post_url','instagram_post_url','page_calendrier_url','texte_intro_calendrier_fr','texte_comment_participer_fr','texte_rappel_grand_jeu_fr','texte_lien_calendrier_social_fr','texte_tirage_non_effectue_fr','instagram_parc','grand_jeu_lot_fr','grand_jeu_texte_saisie_fr','grand_jeu_texte_erreur_fr','grand_jeu_texte_succes_fr'), true);
     }
 
     private static function import_media_values(&$payload, $row, $url_field, $source_field, $allowed, &$errors) {
         unset($payload[$url_field]);
         if ($source_field !== '') unset($payload[$source_field]);
-        if (!$allowed || empty($row[$url_field])) return;
-        $url = esc_url_raw($row[$url_field], array('http','https'));
-        if ($url === '' || !preg_match('~^https?://~i', $url)) {
-            $errors[] = 'URL média invalide : ' . $url_field;
-            return;
-        }
-        $payload[$url_field] = $url;
-        if ($source_field !== '') $payload[$source_field] = 'url';
+        // Les médias appartiennent à WordPress, même pour les anciens CSV.
+        return;
     }
 
     private static function count_change(&$counts, $before, $after, $exists) {
@@ -706,6 +701,8 @@ final class Parcs_HT_Advent_Admin {
 
     private static function analyze_import($rows, $current, $import_media = false) {
         $candidate = $current;
+        $import_media = false; // Compatibilité de signature : aucune importation de média.
+        $confirm_result_changes = false;
         $counts = array('create'=>0,'modify'=>0,'same'=>0);
         $warnings = array();
         $errors = array();
@@ -733,8 +730,8 @@ final class Parcs_HT_Advent_Admin {
             if ((string)($row['campagne_id'] ?? '') !== (string)$current['campagne_id']) $errors[] = 'Ligne ' . $line_no . ' : campagne_id absent ou différent.';
             foreach ($row as $field=>$value) {
                 if ($value === '[VIDER]' && !self::clearable_field($field)) $errors[] = 'Ligne ' . $line_no . ' : effacement interdit pour ' . $field;
-                if ($value !== '' && in_array($field, array('statut','statut_campagne','statut_resultat'), true)) $warnings[] = 'Statuts CSV ignorés : publication exclusivement manuelle.';
-                if (!$import_media && $value !== '' && in_array($field, array('logo_url','visuel_url','teasing_site_visuel_url','grand_jeu_pictogramme_url'), true)) $warnings[] = 'URL médias ignorées : option médias non cochée.';
+                if ($value !== '' && in_array($field, array('statut','statut_campagne'), true)) $warnings[] = 'Statuts de campagne et de contenu ignorés : publication exclusivement manuelle.';
+                if (!$import_media && $value !== '' && in_array($field, array('logo_url','visuel_url','teasing_site_visuel_url','grand_jeu_pictogramme_url'), true)) $warnings[] = 'URL médias ignorées : gestion manuelle dans WordPress.';
             }
 
             $kind = strtoupper(sanitize_text_field((string)($row['type_ligne'] ?? '')));
@@ -824,9 +821,28 @@ final class Parcs_HT_Advent_Admin {
                 $exists=isset($candidate['results'][$id]);
                 $before=$exists ? $candidate['results'][$id] : Parcs_HT_Advent::default_result();
                 $payload=self::nonempty_subset($row,Parcs_HT_Advent::result_field_names());
+                $requested_status = $payload['statut_resultat'] ?? '';
                 unset($payload['statut_resultat']);
+                if ($requested_status !== '' && !in_array($requested_status, array('brouillon','pret','publie'), true)) {
+                    $errors[] = 'Ligne ' . $line_no . ' : statut_resultat invalide.';
+                } elseif ($requested_status === 'publie') {
+                    if (($before['statut_resultat'] ?? '') !== 'publie') $warnings[] = 'Publication d’un résultat ignorée : publier manuellement.';
+                } elseif ($requested_status !== '') {
+                    $payload['statut_resultat'] = $requested_status;
+                }
                 $payload['resultat_id']=$id;
                 $after=Parcs_HT_Advent::sanitize_result($payload,$before);
+                $winner_removed = false;
+                foreach (array('gagnant_facebook','gagnant_instagram') as $field) {
+                    if (!empty($before[$field]) && $after[$field] === '') $winner_removed = true;
+                }
+                if ($winner_removed && ($after['statut_resultat'] ?? '') === 'publie') {
+                    $errors[] = 'Ligne ' . $line_no . ' : pour effacer un gagnant publié, demander aussi statut_resultat=brouillon.';
+                }
+                if ($winner_removed || ($after['statut_resultat'] !== ($before['statut_resultat'] ?? 'brouillon')) ||
+                    (($before['statut_resultat'] ?? '') === 'publie' && $after !== $before)) {
+                    $confirm_result_changes = true;
+                }
                 $candidate['results'][$id]=$after;
                 $changes('Résultat',$id,$before,$after,$exists);
                 continue;
@@ -866,7 +882,7 @@ final class Parcs_HT_Advent_Admin {
         foreach ($candidate['contents'] as $content) {
             if (!empty($content['intro_partenaire_fr'])) $warnings[] = 'La présentation propre à une journée remplace la description du partenaire. Utilisez [VIDER] dans intro_partenaire_fr pour retrouver la description partenaire.';
         }
-        return array('candidate'=>$candidate,'counts'=>$counts,'warnings'=>array_values(array_unique($warnings)),'errors'=>array_values(array_unique($errors)),'diff'=>$diff,'original_hash'=>hash('sha256',wp_json_encode($current)));
+        return array('candidate'=>$candidate,'counts'=>$counts,'warnings'=>array_values(array_unique($warnings)),'errors'=>array_values(array_unique($errors)),'diff'=>$diff,'confirm_result_changes'=>$confirm_result_changes,'import_policy_version'=>2,'original_hash'=>hash('sha256',wp_json_encode($current)));
     }
 
     public static function apply_import() {
@@ -876,11 +892,17 @@ final class Parcs_HT_Advent_Admin {
         $token = isset($_POST['import_token']) ? sanitize_key(wp_unslash($_POST['import_token'])) : '';
         $key = self::import_transient_key($token);
         $report = get_transient($key);
-        if (!is_array($report) || !empty($report['errors']) || !isset($report['candidate'])) wp_die('Rapport d’import invalide ou expiré.');
+        if (!is_array($report) || !empty($report['errors']) || !isset($report['candidate']) || ($report['import_policy_version'] ?? 0) !== 2) wp_die('Rapport d’import invalide, expiré ou antérieur à la mise à jour. Relancez l’analyse.');
         $current = Parcs_HT_Advent::campaign($campaign_id, true);
         if (!$current || !hash_equals((string)$report['original_hash'], hash('sha256',wp_json_encode($current)))) self::redirect($campaign_id,'import',array('advent_notice'=>'import_stale'));
+        if (!empty($report['confirm_result_changes']) && (!isset($_POST['confirm_result_changes']) || sanitize_text_field(wp_unslash($_POST['confirm_result_changes'])) !== '1')) wp_die('Confirmez explicitement la modification des résultats.');
         $candidate = $report['candidate'];
         if (!is_array($candidate) || (string)$candidate['campagne_id'] !== $campaign_id || (string)$candidate['parc_code'] !== Parcs_HT_Advent::installation_park_code()) wp_die('Campagne importée invalide.');
+        if (wp_json_encode($candidate) === wp_json_encode($current)) {
+            delete_transient($key);
+            self::redirect($campaign_id,'import',array('advent_notice'=>'import_unchanged'));
+            return;
+        }
         $store = Parcs_HT_Advent::store();
         $backup_key = 'parcs_ht_advent_backup_' . $campaign_id . '_' . gmdate('Ymd_His') . '_' . sanitize_key(wp_generate_password(6, false, false));
         if (!add_option($backup_key, $store, '', false)) wp_die('Impossible de créer la sauvegarde avant import.');
