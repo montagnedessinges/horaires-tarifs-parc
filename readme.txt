@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.9
+Stable tag: 1.21.10
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,10 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.10 =
+* Calendrier de l’Avent : réimports différentiels, médias préservés, effacement explicite de réponses et gagnants avec confirmation des modifications sensibles.
+* Mises à jour : consultation publique sans clé en priorité, téléchargement public et suppression de l’ancienne clé WordPress depuis l’administration.
 
 = 1.21.9 =
 * Calendrier de l’Avent : descriptions, hashtags et comptes partenaires intégrés aux publications sociales ; logos et liens affichés sur les journées.
