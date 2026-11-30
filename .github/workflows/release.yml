@@ -94,6 +94,7 @@ jobs:
           php tests/groups-no-embedded-guide-previews.php
           php tests/public-data-regressions.php
           php tests/updater-metadata-contract.php
+          php tests/updater-public-12110-runtime.php
           php tests/pedagogical-guides-contract.php
           php tests/pedagogical-guide-stats-contract.php
           php tests/guides-library-1194-contract.php
