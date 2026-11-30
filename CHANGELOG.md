@@ -1,3 +1,10 @@
+## 1.21.10 — Synchronisation Avent et rétablissement des mises à jour publiques
+
+- Intègre la synchronisation CSV Avent de la PR #137 : médias gérés uniquement dans WordPress, effacement explicite des champs facultatifs et gagnants, confirmation des changements de résultats, import identique sans écriture.
+- Consulte les releases publiques sans jeton en priorité ; une ancienne clé invalide ne bloque plus la lecture ni les téléchargements publics. Conserve la compatibilité avec les dépôts privés.
+- Rétablit la suppression de la clé enregistrée dans WordPress, avec contrôle des droits et nonce, sans toucher aux données du parc.
+- ZIP officiel et fichier SHA-256 ; une installation manuelle peut être nécessaire depuis une version dont le vérificateur renvoie HTTP 401.
+
 ## 1.21.9 — Réimports Avent, partenaires sociaux et validation du règlement
 
 - Utilise les descriptions, hashtags et comptes/liens partenaires pour les publications Facebook/Instagram et affiche logos et liens dans le calendrier, sans inventer de compte social.
