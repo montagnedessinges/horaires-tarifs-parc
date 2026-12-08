@@ -1,3 +1,11 @@
+## 1.21.11 — Restauration de l’éditeur Devis groupes et effectif facultatif
+
+- Réexpose les titres, introductions, messages, liens rapides, blocs et accordéons dans l’écran Devis groupes. La sauvegarde ciblée remplace uniquement les champs de contenu, y compris les listes vidées volontairement, sans modifier les shortcodes CF7.
+- Contrôle facultatif par saison et par catégorie réellement disponible dans CF7 : groupe standard et handicap. Inactif par défaut. Le seuil compte tous les participants, accompagnateurs inclus.
+- Mode automatique : bloque le calcul et l’envoi sous le seuil. Mode manuel : demande sans montant autorisée si activée ; le libellé du bouton est personnalisable. Aucun changement automatique des e-mails ou PDF CF7.
+- Rétablit la navigation vers Bons découverte sans changer la gestion de l’offre.
+- Ajoute des contrats et tests de régression PHP et JavaScript.
+
 ## 1.21.10 — Synchronisation Avent et rétablissement des mises à jour publiques
 
 - Intègre la synchronisation CSV Avent de la PR #137 : médias gérés uniquement dans WordPress, effacement explicite des champs facultatifs et gagnants, confirmation des changements de résultats, import identique sans écriture.
