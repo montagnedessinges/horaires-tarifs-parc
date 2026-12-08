@@ -73,3 +73,10 @@ assert.match(
 );
 
 console.log(`Quote page deletion regressions: OK for ${pluginVersion}`);
+
+const admin = fs.readFileSync(path.join(root, 'includes/class-parcs-ht-admin.php'), 'utf8');
+const quoteAdmin = fs.readFileSync(path.join(root, 'includes/class-parcs-ht-admin-group-quotes-1177.php'), 'utf8');
+assert.match(quoteAdmin, /Parcs_HT_Admin::render_quote_content\(/, 'The accessible quote screen renders the restored editor');
+assert.match(admin, /function save_quote_content\([\s\S]*?check_admin_referer\('parcs_ht_save_quote_content_12111'\)/);
+assert.match(admin, /quote_content_complete/);
+assert.match(admin, /array_replace\(\$previous, \$clean\['quote_page'\]\)/, 'Only quote content is replaced, preserving CF7 keys and all other settings');
