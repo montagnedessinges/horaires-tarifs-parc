@@ -33,7 +33,7 @@ async function testQuoteGate() {
         return d.promise();
     };
     w.eval(read('quote-gate.js'));
-    await new Promise(resolve=>setTimeout(resolve,25));
+    await new Promise(resolve=>$(resolve));
     const quote=$('.parcs-ht-quote');
     const input=$('.parcs-ht-quote-access-date');
     assert.equal(input.length,1,'date selector is present');
@@ -64,7 +64,7 @@ async function testMinimum() {
     const w=dom.window,$=jquery(w);w.jQuery=$;
     const rule={enabled:'0',minimum:20,school:'1',disability:'0',processing:'automatic',allow_request:'1',blocked:{fr:'Minimum {minimum}'},manual:{fr:'Demande sans montant'},button:{fr:'Transmettre ma demande'}};
     w.ParcsHTGroupQuotes={visitField:'visite',groupField:'groupedevis',schoolValue:'Groupe',disabilityValue:'Handicap',seasons:{'2026':{published:'1',child:7,adult:9.5,disability:6.5,companion:6.5,free_adult_children:10,free_adult_round_threshold:10,minimumRule:rule}}};
-    w.eval(read('group-quotes.js')); await new Promise(resolve=>setTimeout(resolve,25));
+    w.eval(read('group-quotes.js')); await new Promise(resolve=>$(resolve));
     assert.notEqual($('.totalprixscolaire').val(),'','Existing small group is unrestricted');
     const sync=()=>$('.nbrenfants').trigger('input');
     const submit=()=>w.document.querySelector('form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
@@ -146,7 +146,6 @@ function testAdminSparseIndices() {
     w.close();
 }
 
-(async()=>{await testQuoteGate();await testAdmin();testAdminSparseIndices();console.log('OK: sélection bloquée, autorisée, tarif indisponible et périodes administrables.');})()
+(async()=>{await testQuoteGate();await testMinimum();await testAdmin();testAdminSparseIndices();console.log('OK: sélection bloquée, autorisée, tarif indisponible et périodes administrables.');})()
 .catch(error=>{console.error(error);process.exit(1)});
 
-testMinimum().catch(error=>{console.error(error);process.exitCode=1;});
