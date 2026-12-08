@@ -14,6 +14,7 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
         add_action('admin_post_parcs_ht_save_quote_forms_1177', array(__CLASS__, 'save_forms'));
         add_action('admin_post_parcs_ht_save_quote_gate_1177', array(__CLASS__, 'save_gate'));
         add_action('admin_post_parcs_ht_save_quote_engine_1177', array(__CLASS__, 'save_engine'));
+        add_action('admin_post_parcs_ht_save_quote_minimum_12111', array(__CLASS__, 'save_minimum'));
     }
 
     private static function valid_year($year) {
@@ -134,6 +135,8 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
             'forms'=>'Les formulaires Contact Form 7 ont été enregistrés.',
             'gate'=>'Les règles d’accès au devis ont été enregistrées.',
             'engine'=>'Les champs techniques du devis ont été enregistrés.',
+            'content'=>'Les contenus autour du formulaire ont été enregistrés.',
+            'minimum'=>'Les conditions d’effectif ont été enregistrées.',
         );
         if (!isset($messages[$notice])) return;
         echo '<div class="notice notice-success is-dismissible"><p>' . esc_html($messages[$notice]) . '</p></div>';
@@ -192,11 +195,8 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
             <?php self::gate_section($year, $gate); ?>
             <?php self::engine_section($year, $quotes); ?>
 
-            <section class="htp-1177-card">
-                <h2>Contenu et présentation</h2>
-                <p>Les textes publics communs FR / EN / DE restent centralisés dans « Contenus & traductions ». Les anciennes données techniques restent conservées en base pour compatibilité, sans réexposer l’ancien écran d’administration.</p>
-                <p><a class="button" href="<?php echo esc_url($content); ?>">Contenus & traductions</a></p>
-            </section>
+            <?php self::minimum_section($year); ?>
+            <?php Parcs_HT_Admin::render_quote_content($year, $all['quote_page']); ?>
         </div>
         <?php
     }
@@ -318,6 +318,65 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
             </div></details>
         </section>
         <?php
+    }
+
+
+    private static function minimum_section($year) {
+        $rule = Parcs_HT_Group_Quotes::minimum_rule($year);
+        ?>
+        <section class="htp-1177-card">
+            <h2>Conditions d’effectif — <?php echo esc_html($year); ?></h2>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="parcs_ht_save_quote_minimum_12111">
+                <input type="hidden" name="year" value="<?php echo esc_attr($year); ?>">
+                <?php wp_nonce_field('parcs_ht_save_quote_minimum_12111'); ?>
+                <p><label>Traitement du devis
+                    <select name="processing" id="htp-minimum-processing">
+                        <option value="automatic" <?php selected($rule['processing'],'automatic'); ?>>Automatique — envoi du devis par CF7</option>
+                        <option value="manual" <?php selected($rule['processing'],'manual'); ?>>Manuel — l’équipe prépare et renvoie le devis</option>
+                    </select>
+                </label></p>
+                <p class="description">Ce réglage ne modifie pas les e-mails ni les PDF de Contact Form 7. Le mode manuel doit correspondre à un formulaire qui n’envoie pas de devis automatique.</p>
+                <p><label><input type="checkbox" name="enabled" value="1" id="htp-minimum-enabled" <?php checked($rule['enabled'],'1'); ?>> Activer un effectif minimum</label></p>
+                <div id="htp-minimum-details" <?php echo $rule['enabled']==='1' ? '' : 'hidden'; ?>>
+                    <p><label>Nombre minimum de participants <input type="number" min="1" max="100000" name="minimum" value="<?php echo esc_attr($rule['minimum']); ?>"></label></p>
+                    <p><label><input type="checkbox" name="school" value="1" <?php checked($rule['school'],'1'); ?>> Groupes scolaires et périscolaires / groupe standard du formulaire</label></p>
+                    <p><label><input type="checkbox" name="disability" value="1" <?php checked($rule['disability'],'1'); ?>> Groupes en situation de handicap</label></p>
+                    <p id="htp-minimum-manual" <?php echo $rule['processing']==='manual' ? '' : 'hidden'; ?>><label><input type="checkbox" name="allow_request" value="1" <?php checked($rule['allow_request'],'1'); ?>> Autoriser une demande sans montant sous le minimum</label></p>
+                    <p class="description">Sinon, l’envoi est bloqué sous le seuil. Tous les participants, accompagnateurs compris, sont comptés. Les messages peuvent utiliser la variable {minimum}.</p>
+                    <?php foreach (array('fr','en','de') as $lang) : ?>
+                        <p><label>Message de blocage <?php echo esc_html(strtoupper($lang)); ?><br><textarea class="large-text" rows="2" name="blocked[<?php echo esc_attr($lang); ?>]"><?php echo esc_textarea($rule['blocked'][$lang]); ?></textarea></label></p>
+                        <p><label>Message de demande manuelle <?php echo esc_html(strtoupper($lang)); ?><br><textarea class="large-text" rows="2" name="manual[<?php echo esc_attr($lang); ?>]"><?php echo esc_textarea($rule['manual'][$lang]); ?></textarea></label></p>
+                        <p><label>Bouton de demande manuelle <?php echo esc_html(strtoupper($lang)); ?><br><input type="text" class="regular-text" name="button[<?php echo esc_attr($lang); ?>]" value="<?php echo esc_attr($rule['button'][$lang]); ?>"></label></p>
+                    <?php endforeach; ?>
+                </div>
+                <?php submit_button('Enregistrer les conditions d’effectif'); ?>
+            </form>
+            <script>
+            (function(){var e=document.getElementById('htp-minimum-enabled'),p=document.getElementById('htp-minimum-processing'),d=document.getElementById('htp-minimum-details'),m=document.getElementById('htp-minimum-manual');function sync(){d.hidden=!e.checked;m.hidden=p.value!=='manual';}e.addEventListener('change',sync);p.addEventListener('change',sync);sync();}());
+            </script>
+        </section>
+        <?php
+    }
+
+    public static function save_minimum() {
+        if (!current_user_can('manage_options')) wp_die('Accès refusé.');
+        check_admin_referer('parcs_ht_save_quote_minimum_12111');
+        $year = self::valid_year(sanitize_text_field(wp_unslash($_POST['year'] ?? '')));
+        $all = get_option(Parcs_HT_Defaults::OPTION, array());
+        if ($year === '' || !isset($all['seasons'][$year])) wp_die('Année invalide.');
+        $rule = Parcs_HT_Group_Quotes::minimum_rule($year);
+        $rule['processing'] = ($_POST['processing'] ?? '') === 'manual' ? 'manual' : 'automatic';
+        foreach (array('enabled','school','disability','allow_request') as $key) $rule[$key] = isset($_POST[$key]) && $_POST[$key] === '1' ? '1' : '0';
+        $rule['minimum'] = max(1,min(100000,absint($_POST['minimum'] ?? 20)));
+        foreach (array('blocked','manual','button') as $key) foreach (array('fr','en','de') as $lang) {
+            $rule[$key][$lang] = sanitize_textarea_field(wp_unslash($_POST[$key][$lang] ?? $rule[$key][$lang]));
+        }
+        $settings = Parcs_HT_Group_Quotes::settings(false);
+        $settings['minimum_rules'][$year] = $rule;
+        update_option(Parcs_HT_Group_Quotes::OPTION, $settings, false);
+        do_action('litespeed_purge_all');
+        self::redirect_saved($year, 'minimum');
     }
 
     public static function save_binding() {
