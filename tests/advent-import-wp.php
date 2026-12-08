@@ -4,7 +4,8 @@ if (!defined('ABSPATH')) throw new RuntimeException('Run with wp eval-file on a 
 wp_set_current_user(1);
 function advent_wp_check($ok, $message) { if (!$ok) throw new RuntimeException($message); }
 class Advent_Test_Redirect extends RuntimeException {}
-add_filter('wp_redirect', static function ($url) { throw new Advent_Test_Redirect($url); });
+// Capture the original redirect before WP-CLI filters suppress HTTP headers.
+add_filter('wp_redirect', static function ($url) { throw new Advent_Test_Redirect($url); }, PHP_INT_MIN);
 $analyze = new ReflectionMethod('Parcs_HT_Advent_Admin', 'analyze_import');
 if (PHP_VERSION_ID < 80100) $analyze->setAccessible(true);
 foreach (array('fds','mds') as $park) {
