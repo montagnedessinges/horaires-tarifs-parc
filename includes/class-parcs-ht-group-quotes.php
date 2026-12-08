@@ -328,7 +328,7 @@ final class Parcs_HT_Group_Quotes {
     }
 
     private static function integer_value($value) {
-        $value = trim((string)$value);
+        $value = is_scalar($value) ? trim((string)$value) : '';
         return preg_match('/^\d+$/', $value) ? (int)$value : 0;
     }
 
@@ -466,7 +466,7 @@ final class Parcs_HT_Group_Quotes {
         if ($year !== '' && self::resolved_season($year, $settings)) {
             if (self::minimum_status($data, $year, $settings) === 'blocked') {
                 $rule = self::minimum_rule($year, $settings);
-                $lang = Parcs_HT_Schedule::language();
+                $lang = function_exists('determine_locale') ? Parcs_HT_Schedule::language() : 'fr';
                 $message = str_replace('{minimum}', (string)$rule['minimum'], $rule['blocked'][$lang] ?? $rule['blocked']['fr']);
                 foreach ((array)$tags as $tag) {
                     if (is_object($tag) && isset($tag->name) && (string)$tag->name === $group_field) {
