@@ -4,7 +4,8 @@ if (!defined('ABSPATH')) throw new RuntimeException('Run with wp eval-file on a 
 wp_set_current_user(1);
 function advent_wp_check($ok, $message) { if (!$ok) throw new RuntimeException($message); }
 class Advent_Test_Redirect extends RuntimeException {}
-add_filter('wp_redirect', static function ($url) { throw new Advent_Test_Redirect($url); });
+// Capture the original redirect before WP-CLI filters suppress HTTP headers.
+add_filter('wp_redirect', static function ($url) { throw new Advent_Test_Redirect($url); }, PHP_INT_MIN);
 $analyze = new ReflectionMethod('Parcs_HT_Advent_Admin', 'analyze_import');
 if (PHP_VERSION_ID < 80100) $analyze->setAccessible(true);
 foreach (array('fds','mds') as $park) {
@@ -29,12 +30,12 @@ foreach (array('fds','mds') as $park) {
         $_POST = array('campaign_id'=>'2026','import_token'=>$token);
         $_REQUEST['_wpnonce'] = wp_create_nonce('parcs_ht_advent_apply_import');
         $before = Parcs_HT_Advent::store();
-        $unchanged = $report['candidate'] === $current;
+        $unchanged = wp_json_encode($report['candidate']) === wp_json_encode($current);
         global $wpdb;
         $backup_query = $wpdb->prepare("SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like('parcs_ht_advent_backup_2026_') . '%');
         $before_names = $wpdb->get_col($backup_query);
         try { Parcs_HT_Advent_Admin::apply_import(); throw new RuntimeException('Expected redirect'); }
-        catch (Advent_Test_Redirect $redirect) { advent_wp_check(strpos($redirect->getMessage(), $unchanged ? 'advent_notice=import_unchanged' : 'advent_notice=imported') !== false, 'Import success redirect'); }
+        catch (Advent_Test_Redirect $redirect) { advent_wp_check(strpos($redirect->getMessage(), $unchanged ? 'advent_notice=import_unchanged' : 'advent_notice=imported') !== false, 'Import success redirect ('.$park.' / '.$description.'): '.$redirect->getMessage()); }
         $current = Parcs_HT_Advent::campaign('2026',true);
         advent_wp_check($current['partners']['demo']['description_fr'] === $description, 'Real handler persisted description');
         advent_wp_check(Parcs_HT_Advent::store()['campaigns']['2027'] === $before['campaigns']['2027'], 'Real handler preserves other year');

@@ -328,7 +328,7 @@ final class Parcs_HT_Group_Quotes {
     }
 
     private static function integer_value($value) {
-        $value = trim((string)$value);
+        $value = is_scalar($value) ? trim((string)$value) : '';
         return preg_match('/^\d+$/', $value) ? (int)$value : 0;
     }
 
@@ -346,6 +346,45 @@ final class Parcs_HT_Group_Quotes {
         return min($adults, $base);
     }
 
+
+    /** Independent per-season opt-in; old installations stay unchanged. */
+    public static function minimum_rule($year, $settings = null) {
+        if ($settings === null) $settings = self::raw_quote_settings();
+        $defaults = array(
+            'enabled'=>'0','minimum'=>20,'school'=>'1','disability'=>'0',
+            'processing'=>'automatic','allow_request'=>'1',
+            'blocked'=>array('fr'=>'Les tarifs groupes sont applicables à partir de {minimum} participants. Merci de modifier votre effectif ou de contacter notre équipe.','en'=>'Group rates apply from {minimum} participants. Please adjust your group size or contact our team.','de'=>'Gruppentarife gelten ab {minimum} Teilnehmenden. Bitte passen Sie die Gruppengröße an oder kontaktieren Sie uns.'),
+            'manual'=>array('fr'=>'Les tarifs groupes sont applicables à partir de {minimum} participants. Vous pouvez toutefois transmettre votre demande à notre équipe pour une étude personnalisée.','en'=>'Group rates apply from {minimum} participants. You can still submit your request for individual review.','de'=>'Gruppentarife gelten ab {minimum} Teilnehmenden. Sie können Ihre Anfrage dennoch zur individuellen Prüfung senden.'),
+            'button'=>array('fr'=>'Transmettre ma demande','en'=>'Submit my request','de'=>'Anfrage senden'),
+        );
+        $saved = $settings['minimum_rules'][(string)$year] ?? array();
+        $rule = array_replace_recursive($defaults, is_array($saved) ? $saved : array());
+        foreach (array('enabled','school','disability','allow_request') as $key) $rule[$key] = (string)$rule[$key] === '1' ? '1' : '0';
+        $rule['minimum'] = max(1,min(100000,(int)$rule['minimum']));
+        $rule['processing'] = $rule['processing'] === 'manual' ? 'manual' : 'automatic';
+        foreach (array('blocked','manual','button') as $key) {
+            if (!is_array($rule[$key])) $rule[$key] = $defaults[$key];
+            foreach ($defaults[$key] as $lang=>$fallback) {
+                if (!is_string($rule[$key][$lang] ?? null) || trim($rule[$key][$lang]) === '') $rule[$key][$lang] = $fallback;
+            }
+        }
+        return $rule;
+    }
+
+    private static function minimum_status($data, $year, $settings) {
+        $rule = self::minimum_rule($year, $settings);
+        if ($rule['enabled'] !== '1') return '';
+        $raw = $data[$settings['group_field']] ?? '';
+        $type = is_array($raw) ? implode('', $raw) : (string)$raw;
+        if ($type === (string)$settings['school_value'] && $rule['school'] === '1') {
+            $count = self::integer_value($data['nbrenfants'] ?? 0) + self::integer_value($data['nbradultes'] ?? 0);
+        } elseif ($type === (string)$settings['disability_value'] && $rule['disability'] === '1') {
+            $count = self::integer_value($data['nbrpersohandicape'] ?? 0) + self::integer_value($data['nbraccompa'] ?? 0);
+        } else return '';
+        if ($count >= $rule['minimum']) return '';
+        return $rule['processing'] === 'manual' && $rule['allow_request'] === '1' ? 'manual' : 'blocked';
+    }
+
     public static function canonicalize_posted_data($data) {
         if (!is_array($data)) return $data;
         $settings = self::settings(false);
@@ -356,6 +395,12 @@ final class Parcs_HT_Group_Quotes {
         $row = self::resolved_season($year, $settings);
         if (!$row) {
             foreach (array('devisannee','tarifenfant','tarifadulte','tarifhandicap','tarifaccompagnateur','nbrprixenfants','nbrprixadultes','totalprixscolaire','totalprixhandicape') as $field) $data[$field] = '';
+            return $data;
+        }
+
+        if (self::minimum_status($data, $year, $settings) !== '') {
+            $data['devisannee'] = $year;
+            foreach (array('tarifenfant','tarifadulte','tarifhandicap','tarifaccompagnateur','nbradultgratuit','nbradultpayant','nbrprixenfants','nbrprixadultes','totalprixscolaire','totalprixhandicape') as $field) $data[$field] = '';
             return $data;
         }
 
@@ -418,7 +463,20 @@ final class Parcs_HT_Group_Quotes {
             }
         }
         $year = self::year_from_date($data[$visit_field]);
-        if ($year !== '' && self::resolved_season($year, $settings)) return $result;
+        if ($year !== '' && self::resolved_season($year, $settings)) {
+            if (self::minimum_status($data, $year, $settings) === 'blocked') {
+                $rule = self::minimum_rule($year, $settings);
+                $lang = function_exists('determine_locale') ? Parcs_HT_Schedule::language() : 'fr';
+                $message = str_replace('{minimum}', (string)$rule['minimum'], $rule['blocked'][$lang] ?? $rule['blocked']['fr']);
+                foreach ((array)$tags as $tag) {
+                    if (is_object($tag) && isset($tag->name) && (string)$tag->name === $group_field) {
+                        $result->invalidate($tag, $message);
+                        break;
+                    }
+                }
+            }
+            return $result;
+        }
         foreach ((array)$tags as $tag) {
             if (is_object($tag) && isset($tag->name) && (string)$tag->name === $visit_field) {
                 $result->invalidate($tag, 'Les tarifs groupes pour ' . ($year ?: 'cette année') . ' ne sont pas encore disponibles. Merci de revenir ultérieurement.');
@@ -463,7 +521,10 @@ final class Parcs_HT_Group_Quotes {
             $year = self::valid_year($year);
             if ($year === '') continue;
             $row = self::resolved_season($year, $settings);
-            if ($row) $seasons[$year] = array_intersect_key($row, array_flip(array('published','child','adult','disability','companion','free_adult_children','free_adult_round_threshold')));
+            if ($row) {
+                $seasons[$year] = array_intersect_key($row, array_flip(array('published','child','adult','disability','companion','free_adult_children','free_adult_round_threshold')));
+                $seasons[$year]['minimumRule'] = self::minimum_rule($year, $settings);
+            }
         }
         wp_enqueue_script('parcs-ht-group-quotes', PARCS_HT_URL . 'assets/group-quotes.js', array('jquery'), PARCS_HT_VERSION, true);
         wp_add_inline_script('parcs-ht-group-quotes', 'window.ParcsHTGroupQuotes=' . wp_json_encode(array(

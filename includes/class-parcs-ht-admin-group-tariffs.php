@@ -228,7 +228,9 @@ final class Parcs_HT_Admin_Group_Tariffs {
     private static function groups_navigation($year) {
         $quote = add_query_arg(array('page'=>Parcs_HT_Admin::PAGE,'tab'=>'htp-quote','season'=>$year), admin_url('admin.php'));
         $guides = class_exists('Parcs_HT_Pedagogical_Guides') ? add_query_arg(array('page'=>Parcs_HT_Pedagogical_Guides::PAGE), admin_url('admin.php')) : add_query_arg(array('page'=>Parcs_HT_Admin::PAGE,'tab'=>'htp-guides','season'=>$year), admin_url('admin.php'));
-        echo '<nav class="htp-1176-family" aria-label="Rubrique Groupes"><a class="button button-primary" href="' . esc_url(add_query_arg(array('page'=>self::PAGE,'season'=>$year), admin_url('admin.php'))) . '">Tarifs groupes</a><a class="button" href="' . esc_url($quote) . '">Devis groupes</a><a class="button" href="' . esc_url($guides) . '">Guides pédagogiques</a></nav>';
+        echo '<nav class="htp-1176-family" aria-label="Rubrique Groupes"><a class="button button-primary" href="' . esc_url(add_query_arg(array('page'=>self::PAGE,'season'=>$year), admin_url('admin.php'))) . '">Tarifs groupes</a><a class="button" href="' . esc_url($quote) . '">Devis groupes</a><a class="button" href="' . esc_url($guides) . '">Guides pédagogiques</a>';
+        if (class_exists('Parcs_HT_Discovery_Voucher')) echo '<a class="button" href="' . esc_url(add_query_arg(array('page'=>Parcs_HT_Discovery_Voucher::PAGE,'season'=>$year),admin_url('admin.php'))) . '">Bons découverte</a>';
+        echo '</nav>';
     }
 
     public static function page() {

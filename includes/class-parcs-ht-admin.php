@@ -10,6 +10,7 @@ final class Parcs_HT_Admin {
     public static function init() {
         add_action('admin_menu', array(__CLASS__, 'menu'));
         add_action('admin_post_parcs_ht_save', array(__CLASS__, 'save'));
+        add_action('admin_post_parcs_ht_save_quote_content_12111', array(__CLASS__, 'save_quote_content'));
         add_action('admin_post_parcs_ht_check_updates', array(__CLASS__, 'check_updates'));
         add_action('admin_post_parcs_ht_add_season', array(__CLASS__, 'add_season'));
         add_action('admin_post_parcs_ht_duplicate_season', array(__CLASS__, 'duplicate_season'));
@@ -35,7 +36,7 @@ final class Parcs_HT_Admin {
         // et ne doivent plus rouvrir l'ancien grand formulaire à onglets.
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- sélection d'écran en lecture seule.
         $page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
-        $dedicated = in_array($page, array('parcs-ht-preview','parcs-ht-shortcodes'), true);
+        $dedicated = in_array($page, array('parcs-ht-preview','parcs-ht-shortcodes','parcs-ht-group-quotes-1177'), true);
         if ($hook !== 'toplevel_page_' . self::PAGE && !$dedicated) {
             return;
         }
@@ -783,6 +784,154 @@ final class Parcs_HT_Admin {
             <input type="hidden" name="settings[_complete][quote_page]" value="1">
         </section>
         <?php
+    }
+
+
+    /** Restore the historic editor without reopening the old general settings form. */
+    public static function render_quote_content($year, $q) {
+        ?>
+        <section class="htp-1177-card htp-admin">
+            <h2>Contenus autour du formulaire</h2>
+            <p class="description">Réglages propres à cette installation, communs aux saisons. Les formulaires Contact Form 7 se règlent séparément.</p>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="parcs_ht_save_quote_content_12111">
+                <input type="hidden" name="year" value="<?php echo esc_attr($year); ?>">
+                <?php wp_nonce_field('parcs_ht_save_quote_content_12111'); ?>
+                <div class="htp-grid htp-grid-2">
+                <?php self::translated_input('settings[quote_page][title]', $q['title'], 'Titre de la page'); ?>
+                <?php self::translated_input('settings[quote_page][form_title]', $q['form_title'], 'Titre au-dessus du formulaire'); ?>
+            </div>
+            <?php self::translated_textarea('settings[quote_page][intro]', $q['intro'], 'Introduction courte'); ?>
+
+            <details class="htp-subsection">
+                <summary><strong>Messages importants avant ou après le formulaire</strong></summary>
+                <p class="description">Informations à lire avant de faire une demande. Couleur personnalisable, textes FR / EN / DE et ordre par glisser-déposer.</p>
+                <div class="htp-repeater htp-quote-repeater" data-template="htp-template-quote-important"><div class="htp-repeater-rows htp-quote-sortable" data-htp-quote-sortable>
+                    <?php foreach ($q['important_messages'] as $index=>$row) self::quote_important_row($index, $row); ?>
+                </div><button type="button" class="button htp-add-row">Ajouter un message important</button></div>
+                <script type="text/html" id="htp-template-quote-important"><?php self::quote_important_row('__INDEX__', array()); ?></script>
+            </details>
+
+            <details class="htp-subsection">
+                <summary><strong>Préparer votre visite — liens rapides</strong></summary>
+                <p class="description">Boutons visibles avant le formulaire pour renvoyer vers les pages utiles. Les libellés et liens sont modifiables en FR / EN / DE.</p>
+                <?php self::translated_input('settings[quote_page][quick_links_title]', $q['quick_links_title'], 'Titre du bloc'); ?>
+                <?php self::translated_textarea('settings[quote_page][quick_links_intro]', $q['quick_links_intro'], 'Texte court'); ?>
+                <div class="htp-repeater htp-quote-repeater" data-template="htp-template-quote-quick-link"><div class="htp-repeater-rows htp-quote-sortable" data-htp-quote-sortable>
+                    <?php foreach ($q['quick_links'] as $index=>$row) self::quote_quick_link_row($index, $row); ?>
+                </div><button type="button" class="button htp-add-row">Ajouter un lien rapide</button></div>
+                <script type="text/html" id="htp-template-quote-quick-link"><?php self::quote_quick_link_row('__INDEX__', array()); ?></script>
+            </details>
+
+            <details class="htp-subsection">
+                <summary><strong>Blocs complémentaires</strong></summary>
+                <p class="description">Facultatif : informations visibles avant ou après le formulaire. Les messages importants et liens rapides ci-dessus suffisent dans la plupart des cas.</p>
+                <div class="htp-repeater htp-quote-repeater" data-template="htp-template-quote-info"><div class="htp-repeater-rows htp-quote-sortable" data-htp-quote-sortable>
+                    <?php foreach ($q['info_blocks'] as $index=>$row) self::quote_info_row($index, $row); ?>
+                </div><button type="button" class="button htp-add-row">Ajouter un bloc d’information</button></div>
+                <script type="text/html" id="htp-template-quote-info"><?php self::quote_info_row('__INDEX__', array()); ?></script>
+            </details>
+
+            <details class="htp-subsection">
+                <summary><strong>Accordéons</strong></summary>
+                <p class="description">Pour les explications secondaires : paiement, facturation, accessibilité, préparation de la visite, etc.</p>
+                <div class="htp-repeater htp-quote-repeater" data-template="htp-template-quote-accordion"><div class="htp-repeater-rows htp-quote-sortable" data-htp-quote-sortable>
+                    <?php foreach ($q['accordions'] as $index=>$row) self::quote_accordion_row($index, $row); ?>
+                </div><button type="button" class="button htp-add-row">Ajouter un accordéon</button></div>
+                <script type="text/html" id="htp-template-quote-accordion"><?php self::quote_accordion_row('__INDEX__', array()); ?></script>
+            </details>
+
+                <input type="hidden" name="quote_content_complete" value="1">
+                <?php submit_button('Enregistrer les contenus du devis'); ?>
+            </form>
+        </section>
+        <?php
+    }
+
+    public static function save_quote_content() {
+        if (!current_user_can('manage_options')) wp_die('Accès refusé.');
+        check_admin_referer('parcs_ht_save_quote_content_12111');
+        if (!isset($_POST['quote_content_complete']) || sanitize_text_field(wp_unslash($_POST['quote_content_complete'])) !== '1' || !isset($_POST['settings']['quote_page']) || !is_array($_POST['settings']['quote_page'])) {
+            wp_die('Formulaire incomplet : aucune donnée modifiée.');
+        }
+        $year = sanitize_text_field(wp_unslash($_POST['year'] ?? ''));
+        $all = get_option(Parcs_HT_Defaults::OPTION, array());
+        if (!is_array($all) || !preg_match('/^20\\d{2}$/', $year) || !isset($all['seasons'][$year])) wp_die('Année invalide.');
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each known field is sanitized below after nonce and capability checks.
+        $quote = wp_unslash($_POST['settings']['quote_page']);
+        foreach (array('title','intro','form_title','quick_links_title','quick_links_intro') as $key) {
+            if (!isset($quote[$key]) || !is_array($quote[$key])) wp_die('Formulaire incomplet : aucune donnée modifiée.');
+        }
+        $clean = array();
+        $clean['quote_page'] = array(
+            'title' => self::sanitize_translations(isset($quote['title']) ? $quote['title'] : array()),
+            'intro' => self::sanitize_translations(isset($quote['intro']) ? $quote['intro'] : array(), true),
+            'form_title' => self::sanitize_translations(isset($quote['form_title']) ? $quote['form_title'] : array()),
+            'quick_links_title' => self::sanitize_translations(isset($quote['quick_links_title']) ? $quote['quick_links_title'] : array()),
+            'quick_links_intro' => self::sanitize_translations(isset($quote['quick_links_intro']) ? $quote['quick_links_intro'] : array(), true),
+            'important_messages' => array(),
+            'quick_links' => array(),
+            'info_blocks' => array(),
+            'accordions' => array(),
+        );
+        foreach (isset($quote['important_messages']) && is_array($quote['important_messages']) ? $quote['important_messages'] : array() as $row) {
+            if (!is_array($row)) continue;
+            $clean['quote_page']['important_messages'][] = array(
+                'enabled'=>self::bool($row,'enabled'),
+                'color'=>self::color($row,'color','#ef7658'),
+                'position'=>(isset($row['position']) && $row['position']==='after') ? 'after' : 'before',
+                'title'=>self::sanitize_translations(isset($row['title'])?$row['title']:array()),
+                'text'=>self::sanitize_translations(isset($row['text'])?$row['text']:array(), true),
+            );
+        }
+        foreach (isset($quote['quick_links']) && is_array($quote['quick_links']) ? $quote['quick_links'] : array() as $row) {
+            if (!is_array($row)) continue;
+            $clean['quote_page']['quick_links'][] = array(
+                'enabled'=>self::bool($row,'enabled'),
+                'icon'=>isset($row['icon']) ? sanitize_text_field((string)$row['icon']) : '',
+                'label'=>self::sanitize_translations(isset($row['label'])?$row['label']:array()),
+                'url'=>self::sanitize_translation_urls(isset($row['url'])?$row['url']:array()),
+            );
+        }
+        foreach (isset($quote['info_blocks']) && is_array($quote['info_blocks']) ? $quote['info_blocks'] : array() as $row) {
+            if (!is_array($row)) continue;
+            $position = isset($row['position']) && in_array((string)$row['position'], array('before','after'), true) ? (string)$row['position'] : 'before';
+            $clean['quote_page']['info_blocks'][] = array(
+                'enabled'=>self::bool($row,'enabled'),
+                'title'=>self::sanitize_translations(isset($row['title'])?$row['title']:array()),
+                'text'=>self::sanitize_translations(isset($row['text'])?$row['text']:array(), true),
+                'position'=>$position,
+                'show_button'=>self::bool($row,'show_button'),
+                'button_label'=>self::sanitize_translations(isset($row['button_label'])?$row['button_label']:array()),
+                'button_url'=>self::sanitize_translation_urls(isset($row['button_url'])?$row['button_url']:array()),
+            );
+        }
+        foreach (isset($quote['accordions']) && is_array($quote['accordions']) ? $quote['accordions'] : array() as $row) {
+            if (!is_array($row)) continue;
+            $position = isset($row['position']) && in_array((string)$row['position'], array('before','after'), true) ? (string)$row['position'] : 'after';
+            $clean['quote_page']['accordions'][] = array(
+                'enabled'=>self::bool($row,'enabled'),
+                'title'=>self::sanitize_translations(isset($row['title'])?$row['title']:array()),
+                'text'=>self::sanitize_translations(isset($row['text'])?$row['text']:array(), true),
+                'position'=>$position,
+                'show_button'=>self::bool($row,'show_button'),
+                'button_label'=>self::sanitize_translations(isset($row['button_label'])?$row['button_label']:array()),
+                'button_url'=>self::sanitize_translation_urls(isset($row['button_url'])?$row['button_url']:array()),
+            );
+        }
+
+        $previous = is_array($all['quote_page'] ?? null) ? $all['quote_page'] : array();
+        // Replace entire lists, including intentionally empty lists; retain CF7 and unknown keys.
+        if (class_exists('Parcs_HT_Save_Integrity')) Parcs_HT_Save_Integrity::store_daily_snapshot($year, 'Avant modification des contenus du devis');
+        $all['quote_page'] = array_replace($previous, $clean['quote_page']);
+        update_option(Parcs_HT_Defaults::OPTION, $all, false);
+        $stored = get_option(Parcs_HT_Defaults::OPTION, array());
+        foreach ($clean['quote_page'] as $key=>$value) {
+            if (($stored['quote_page'][$key] ?? null) !== $value) wp_die('WordPress n’a pas confirmé les contenus enregistrés.');
+        }
+        do_action('litespeed_purge_all');
+        wp_safe_redirect(add_query_arg(array('page'=>Parcs_HT_Admin_Group_Quotes_1177::PAGE,'season'=>$year,'saved'=>'content'),admin_url('admin.php')));
+        exit;
     }
 
     private static function quote_important_row($index, $row) {
