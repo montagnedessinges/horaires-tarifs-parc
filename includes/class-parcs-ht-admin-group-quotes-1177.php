@@ -337,23 +337,27 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
                     </select>
                 </label></p>
                 <p class="description">Ce réglage ne modifie pas les e-mails ni les PDF de Contact Form 7. Le mode manuel doit correspondre à un formulaire qui n’envoie pas de devis automatique.</p>
+                <div id="htp-minimum-button-labels" <?php echo $rule['processing']==='manual' ? '' : 'hidden'; ?>>
+                    <?php foreach (array('fr','en','de') as $lang) : ?>
+                        <p><label>Bouton de demande manuelle <?php echo esc_html(strtoupper($lang)); ?><br><input type="text" class="regular-text" name="button[<?php echo esc_attr($lang); ?>]" value="<?php echo esc_attr($rule['button'][$lang]); ?>"></label></p>
+                    <?php endforeach; ?>
+                </div>
                 <p><label><input type="checkbox" name="enabled" value="1" id="htp-minimum-enabled" <?php checked($rule['enabled'],'1'); ?>> Activer un effectif minimum</label></p>
                 <div id="htp-minimum-details" <?php echo $rule['enabled']==='1' ? '' : 'hidden'; ?>>
                     <p><label>Nombre minimum de participants <input type="number" min="1" max="100000" name="minimum" value="<?php echo esc_attr($rule['minimum']); ?>"></label></p>
-                    <p><label><input type="checkbox" name="school" value="1" <?php checked($rule['school'],'1'); ?>> Groupes scolaires et périscolaires / groupe standard du formulaire</label></p>
+                    <p><label><input type="checkbox" name="school" value="1" <?php checked($rule['school'],'1'); ?>> Groupe standard (écoles, associations ou particuliers selon le formulaire CF7)</label></p>
                     <p><label><input type="checkbox" name="disability" value="1" <?php checked($rule['disability'],'1'); ?>> Groupes en situation de handicap</label></p>
                     <p id="htp-minimum-manual" <?php echo $rule['processing']==='manual' ? '' : 'hidden'; ?>><label><input type="checkbox" name="allow_request" value="1" <?php checked($rule['allow_request'],'1'); ?>> Autoriser une demande sans montant sous le minimum</label></p>
                     <p class="description">Sinon, l’envoi est bloqué sous le seuil. Tous les participants, accompagnateurs compris, sont comptés. Les messages peuvent utiliser la variable {minimum}.</p>
                     <?php foreach (array('fr','en','de') as $lang) : ?>
                         <p><label>Message de blocage <?php echo esc_html(strtoupper($lang)); ?><br><textarea class="large-text" rows="2" name="blocked[<?php echo esc_attr($lang); ?>]"><?php echo esc_textarea($rule['blocked'][$lang]); ?></textarea></label></p>
                         <p><label>Message de demande manuelle <?php echo esc_html(strtoupper($lang)); ?><br><textarea class="large-text" rows="2" name="manual[<?php echo esc_attr($lang); ?>]"><?php echo esc_textarea($rule['manual'][$lang]); ?></textarea></label></p>
-                        <p><label>Bouton de demande manuelle <?php echo esc_html(strtoupper($lang)); ?><br><input type="text" class="regular-text" name="button[<?php echo esc_attr($lang); ?>]" value="<?php echo esc_attr($rule['button'][$lang]); ?>"></label></p>
                     <?php endforeach; ?>
                 </div>
                 <?php submit_button('Enregistrer les conditions d’effectif'); ?>
             </form>
             <script>
-            (function(){var e=document.getElementById('htp-minimum-enabled'),p=document.getElementById('htp-minimum-processing'),d=document.getElementById('htp-minimum-details'),m=document.getElementById('htp-minimum-manual');function sync(){d.hidden=!e.checked;m.hidden=p.value!=='manual';}e.addEventListener('change',sync);p.addEventListener('change',sync);sync();}());
+            (function(){var e=document.getElementById('htp-minimum-enabled'),p=document.getElementById('htp-minimum-processing'),d=document.getElementById('htp-minimum-details'),m=document.getElementById('htp-minimum-manual'),b=document.getElementById('htp-minimum-button-labels');function sync(){d.hidden=!e.checked;m.hidden=p.value!=='manual';b.hidden=p.value!=='manual';}e.addEventListener('change',sync);p.addEventListener('change',sync);sync();}());
             </script>
         </section>
         <?php
@@ -366,15 +370,17 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
         $all = get_option(Parcs_HT_Defaults::OPTION, array());
         if ($year === '' || !isset($all['seasons'][$year])) wp_die('Année invalide.');
         $rule = Parcs_HT_Group_Quotes::minimum_rule($year);
-        $rule['processing'] = ($_POST['processing'] ?? '') === 'manual' ? 'manual' : 'automatic';
-        foreach (array('enabled','school','disability','allow_request') as $key) $rule[$key] = isset($_POST[$key]) && $_POST[$key] === '1' ? '1' : '0';
-        $rule['minimum'] = max(1,min(100000,absint($_POST['minimum'] ?? 20)));
+        $rule['processing'] = sanitize_key(wp_unslash($_POST['processing'] ?? '')) === 'manual' ? 'manual' : 'automatic';
+        foreach (array('enabled','school','disability','allow_request') as $key) $rule[$key] = isset($_POST[$key]) && sanitize_text_field(wp_unslash($_POST[$key])) === '1' ? '1' : '0';
+        $rule['minimum'] = max(1,min(100000,absint(wp_unslash($_POST['minimum'] ?? '20'))));
         foreach (array('blocked','manual','button') as $key) foreach (array('fr','en','de') as $lang) {
             $rule[$key][$lang] = sanitize_textarea_field(wp_unslash($_POST[$key][$lang] ?? $rule[$key][$lang]));
         }
         $settings = Parcs_HT_Group_Quotes::settings(false);
+        if (class_exists('Parcs_HT_Save_Integrity')) Parcs_HT_Save_Integrity::store_daily_snapshot($year, 'Avant modification des conditions d’effectif');
         $settings['minimum_rules'][$year] = $rule;
         update_option(Parcs_HT_Group_Quotes::OPTION, $settings, false);
+        if (Parcs_HT_Group_Quotes::minimum_rule($year) !== Parcs_HT_Group_Quotes::minimum_rule($year, $settings)) wp_die('WordPress n’a pas confirmé les conditions enregistrées.');
         do_action('litespeed_purge_all');
         self::redirect_saved($year, 'minimum');
     }
