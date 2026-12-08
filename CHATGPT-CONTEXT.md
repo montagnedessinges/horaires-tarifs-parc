@@ -1,3 +1,13 @@
+## Devis groupes — chantier 1.21.11 du 08/12/2026
+
+- Restaurer l’éditeur historique des contenus qui entourent [parc_devis_groupe] dans l’écran métier Devis groupes, sans réouvrir l’ancien écran général ni écraser les contenus des parcs. Ces contenus sont globaux à l’installation ; les conditions d’effectif sont annuelles.
+- MDS : devis envoyé automatiquement par le formulaire CF7. FDS : demande reçue par l’équipe, Céline prépare et renvoie le devis. Le mode de traitement ne réécrit pas les e-mails ni les PDF CF7 ; vérifier leur configuration avant d’activer l’option de demande manuelle.
+- Le seuil est désactivé par défaut et configurable indépendamment par saison et installation. Les accompagnateurs gratuits sont comptés dans l’effectif. Les groupes handicap sont exemptés par défaut. Le groupe standard CF7 ne distingue pas nécessairement les particuliers des écoles et associations : ne pas prétendre que le seuil les distingue sans vérification des champs du formulaire.
+- Le 08/12, Tanguy précise que MDS accepte habituellement les vrais groupes (écoles, associations, structures organisées) même sous 20, contrairement aux particuliers. Attendre la confirmation de Céline pour les règles FDS avant d’activer le seuil. Ne pas modifier les valeurs existantes automatiquement.
+- Bons découverte : les demandes web sont traitées par Tanguy. Céline doit lui transmettre les noms des écoles dont le courrier postal est revenu et les adresses corrigées si connues ; pas de nouveau registre ni d’attribution automatique dans l’extension.
+- Les anciennes notifications automatiques de surveillance ne sont pas une simple interface manquante : le moteur quotidien a été retiré volontairement (classe Health). Ne pas le réintroduire dans ce correctif.
+- Les nouveaux tests doivent être exécutés en CI ; la publication n’est acquise qu’après vérification de la release et du ZIP.
+
 ## Incident de production 27/10/2026 — priorité aux enregistrements
 - Suite à installation de la version 1.20.12, l’utilisateur a signalé une erreur critique WordPress lors d’un clic sur « Enregistrer » ; origine exacte non établie faute de journal PHP.
 - La version **1.20.13 est un retour conservateur à la logique 1.20.11**, en conservant les nouveautés du calendrier, mais en retirant le nouveau code d’autorisation des devis groupes livré en 1.20.12. Ne pas affirmer que cette fonctionnalité est disponible en 1.20.13.
