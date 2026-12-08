@@ -2,7 +2,8 @@
     'use strict';
     var config = window.ParcsHTGroupQuotes || null;
     if (!config || !config.visitField || !config.groupField) return;
-    function number($form, selector) { var raw = String($form.find(selector).first().val() || '').replace(',', '.'); return /^\d+$/.test(raw.trim()) ? Number(raw.trim()) : 0; }
+    function number($form, selector) { var raw = String($form.find(selector).first().val() || '').replace(',', '.'); var value = parseFloat(raw); return isNaN(value) || value < 0 ? 0 : value; }
+    function integer($form, selector) { var raw = String($form.find(selector).first().val() || '').trim(); return /^\d+$/.test(raw) ? Number(raw) : 0; }
     function euro(value) { return Number(value).toFixed(2).replace('.', ',') + ' €'; }
     function set($form, selector, value) { $form.find(selector).val(value); }
     function visitYear($form) { var value = String($form.find('[name="' + config.visitField + '"]').val() || ''); var match = value.match(/^(20\d{2})-/); return match ? match[1] : ''; }
@@ -25,8 +26,8 @@
         var rule = row && row.minimumRule;
         if (!rule || rule.enabled !== '1') return '';
         var count;
-        if (type === config.schoolValue && rule.school === '1') count = number($form, '.nbrenfants') + number($form, '.nbradultes');
-        else if (type === config.disabilityValue && rule.disability === '1') count = number($form, '.nbrpersohandicape') + number($form, '.nbraccompa');
+        if (type === config.schoolValue && rule.school === '1') count = integer($form, '.nbrenfants') + integer($form, '.nbradultes');
+        else if (type === config.disabilityValue && rule.disability === '1') count = integer($form, '.nbrpersohandicape') + integer($form, '.nbraccompa');
         else return '';
         if (count >= Number(rule.minimum)) return '';
         return rule.processing === 'manual' && rule.allow_request === '1' ? 'manual' : 'blocked';
@@ -59,7 +60,7 @@
         $form.data('parcsHtMinimumBlocked', status === 'blocked');
         $form.find('input[type="submit"],button[type="submit"]').each(function () {
             var $button = $(this), input = this.tagName === 'INPUT';
-            if (status === 'manual') {
+            if (row && row.minimumRule && row.minimumRule.processing === 'manual') {
                 if ($button.data('parcsHtOriginalLabel') === undefined) $button.data('parcsHtOriginalLabel', input ? $button.val() : $button.html());
                 if (input) $button.val(translated(row.minimumRule, 'button', lang));
                 else $button.text(translated(row.minimumRule, 'button', lang));
