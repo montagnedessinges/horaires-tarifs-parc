@@ -132,6 +132,7 @@ final class Parcs_HT_Admin_Guides_1178 {
         echo '<a class="button" href="' . esc_url($group_url) . '">Tarifs groupes</a>';
         echo '<a class="button" href="' . esc_url($quote_url) . '">Devis groupes</a>';
         echo '<a class="button button-primary" href="' . esc_url(self::page_url($year)) . '">Guides pédagogiques</a>';
+        if (class_exists('Parcs_HT_Discovery_Voucher')) echo '<a class="button" href="' . esc_url(add_query_arg(array('page'=>Parcs_HT_Discovery_Voucher::PAGE,'season'=>$year),admin_url('admin.php'))) . '">Bons découverte</a>';
         echo '</nav>';
     }
 
