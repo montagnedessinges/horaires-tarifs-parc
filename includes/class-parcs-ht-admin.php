@@ -851,12 +851,13 @@ final class Parcs_HT_Admin {
     public static function save_quote_content() {
         if (!current_user_can('manage_options')) wp_die('Accès refusé.');
         check_admin_referer('parcs_ht_save_quote_content_12111');
-        if (($_POST['quote_content_complete'] ?? '') !== '1' || !isset($_POST['settings']['quote_page']) || !is_array($_POST['settings']['quote_page'])) {
+        if (!isset($_POST['quote_content_complete']) || sanitize_text_field(wp_unslash($_POST['quote_content_complete'])) !== '1' || !isset($_POST['settings']['quote_page']) || !is_array($_POST['settings']['quote_page'])) {
             wp_die('Formulaire incomplet : aucune donnée modifiée.');
         }
         $year = sanitize_text_field(wp_unslash($_POST['year'] ?? ''));
         $all = get_option(Parcs_HT_Defaults::OPTION, array());
         if (!is_array($all) || !preg_match('/^20\\d{2}$/', $year) || !isset($all['seasons'][$year])) wp_die('Année invalide.');
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each known field is sanitized below after nonce and capability checks.
         $quote = wp_unslash($_POST['settings']['quote_page']);
         foreach (array('title','intro','form_title','quick_links_title','quick_links_intro') as $key) {
             if (!isset($quote[$key]) || !is_array($quote[$key])) wp_die('Formulaire incomplet : aucune donnée modifiée.');
@@ -921,6 +922,7 @@ final class Parcs_HT_Admin {
 
         $previous = is_array($all['quote_page'] ?? null) ? $all['quote_page'] : array();
         // Replace entire lists, including intentionally empty lists; retain CF7 and unknown keys.
+        if (class_exists('Parcs_HT_Save_Integrity')) Parcs_HT_Save_Integrity::store_daily_snapshot($year, 'Avant modification des contenus du devis');
         $all['quote_page'] = array_replace($previous, $clean['quote_page']);
         update_option(Parcs_HT_Defaults::OPTION, $all, false);
         $stored = get_option(Parcs_HT_Defaults::OPTION, array());
