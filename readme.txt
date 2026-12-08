@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.10
+Stable tag: 1.21.11
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,12 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.11 =
+* Rétablit les contenus personnalisables avant et après le formulaire Devis groupes, avec sauvegarde ciblée et conservation de CF7.
+* Effectif minimum annuel facultatif, catégories existantes indépendantes, contrôle navigateur et serveur ; désactivé par défaut.
+* Mode de traitement automatique ou manuel et bouton personnalisable ; les e-mails et PDF CF7 restent configurés dans CF7.
+* Rétablit l’accès à Bons découverte depuis la navigation Groupes.
 
 = 1.21.10 =
 * Calendrier de l’Avent : réimports différentiels, médias préservés, effacement explicite de réponses et gagnants avec confirmation des modifications sensibles.
