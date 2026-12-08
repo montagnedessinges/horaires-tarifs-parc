@@ -59,6 +59,33 @@ async function testQuoteGate() {
     w.close();
 }
 
+async function testMinimum() {
+    const dom = new JSDOM('<section class="parcs-ht-quote" data-htp-lang="fr"><div class="wpcf7"><form><input type="date" name="visite" value="2026-09-01"><select name="groupedevis"><option value="Groupe">Groupe</option><option value="Handicap">Handicap</option></select><input name="nbrenfants" class="nbrenfants" value="16"><input name="nbradultes" class="nbradultes" value="3"><input class="nbradultgratuit"><input class="nbradultpayant"><input class="nbrprixenfants"><input class="nbrprixadultes"><input class="totalprixscolaire"><input class="nbrpersohandicape" value="5"><input class="nbraccompa" value="2"><input class="totalprixhandicape"><input type="submit" value="Recevoir mon devis"></form></div></section>',{runScripts:'outside-only'});
+    const w=dom.window,$=jquery(w);w.jQuery=$;
+    const rule={enabled:'0',minimum:20,school:'1',disability:'0',processing:'automatic',allow_request:'1',blocked:{fr:'Minimum {minimum}'},manual:{fr:'Demande sans montant'},button:{fr:'Transmettre ma demande'}};
+    w.ParcsHTGroupQuotes={visitField:'visite',groupField:'groupedevis',schoolValue:'Groupe',disabilityValue:'Handicap',seasons:{'2026':{published:'1',child:7,adult:9.5,disability:6.5,companion:6.5,free_adult_children:10,free_adult_round_threshold:10,minimumRule:rule}}};
+    w.eval(read('group-quotes.js')); await new Promise(resolve=>setTimeout(resolve,25));
+    assert.notEqual($('.totalprixscolaire').val(),'','Existing small group is unrestricted');
+    const sync=()=>$('.nbrenfants').trigger('input');
+    const submit=()=>w.document.querySelector('form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+    rule.enabled='1';sync();
+    assert.equal($('.totalprixscolaire').val(),'');
+    assert.equal($('.parcs-ht-minimum-message').text(),'Minimum 20');
+    assert.equal(submit(),false,'Automatic submission is blocked');
+    $('.nbrenfants').val('17');sync();
+    assert.notEqual($('.totalprixscolaire').val(),'','20 participants unlocks calculation');
+    assert.equal(submit(),true);
+    $('.nbrenfants').val('16');rule.processing='manual';sync();
+    assert.equal($('.totalprixscolaire').val(),'');
+    assert.equal($('input[type=submit]').val(),'Transmettre ma demande');
+    assert.equal(submit(),true);
+    $('[name=groupedevis]').val('Handicap').trigger('change');
+    assert.equal($('.totalprixhandicape').val(),'45,50 €','Disability exemption remains independent');
+    rule.processing='automatic';rule.enabled='0';sync();
+    assert.equal($('input[type=submit]').val(),'Recevoir mon devis');
+    w.close();
+}
+
 async function testAdmin() {
     const dom = new JSDOM('<div data-htp-closed-quote-policy>' +
         '<label><input type="radio" name="allow_closed_group_quotes" value="1" checked>Oui</label>' +
@@ -121,3 +148,5 @@ function testAdminSparseIndices() {
 
 (async()=>{await testQuoteGate();await testAdmin();testAdminSparseIndices();console.log('OK: sélection bloquée, autorisée, tarif indisponible et périodes administrables.');})()
 .catch(error=>{console.error(error);process.exit(1)});
+
+testMinimum().catch(error=>{console.error(error);process.exitCode=1;});
