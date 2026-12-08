@@ -64,8 +64,12 @@ jobs:
           cp horaires-tarifs-parc.php uninstall.php readme.txt /tmp/htp-export-candidate/
           cp -R includes assets /tmp/htp-export-candidate/
           php tools/prepare-production.php /tmp/htp-export-candidate
-          # Styles and scripts must be byte-for-byte identical before packaging.
-          diff -qr /tmp/htp-export-baseline/assets assets
+          # Preserve the 1.21.8 export regression for all unrelated assets.
+          # 1.21.11 intentionally changes only the quote calculator; its DOM and
+          # server contracts are tested by the release quality matrix.
+          test -f assets/group-quotes.js
+          diff -qr --exclude=group-quotes.js /tmp/htp-export-baseline/assets assets
+          test "$(git diff --name-only 3c51cce23b2865aeae593160d571cf6739b2a7a5 -- assets)" = "assets/group-quotes.js"
           plugin_dir=/tmp/htp-wp/wp-content/plugins/horaires-tarifs-parc
           for scenario in mds fds groups-only; do
             HTP_EXPORT_PHASE=seed HTP_EXPORT_SCENARIO="$scenario" php wp-cli.phar eval-file tests/public-export-wordpress.php --path=/tmp/htp-wp
