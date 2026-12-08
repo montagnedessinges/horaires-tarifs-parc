@@ -241,6 +241,12 @@ final class Parcs_HT_Discovery_Voucher {
         ?>
         <div class="wrap">
             <h1>Bons découverte — établissements scolaires</h1>
+            <nav aria-label="Rubrique Groupes">
+                <?php if (class_exists('Parcs_HT_Admin_Group_Tariffs')) : ?><a class="button" href="<?php echo esc_url(add_query_arg(array('page'=>Parcs_HT_Admin_Group_Tariffs::PAGE),admin_url('admin.php'))); ?>">Tarifs groupes</a><?php endif; ?>
+                <?php if (class_exists('Parcs_HT_Admin_Group_Quotes_1177')) : ?><a class="button" href="<?php echo esc_url(add_query_arg(array('page'=>Parcs_HT_Admin_Group_Quotes_1177::PAGE),admin_url('admin.php'))); ?>">Devis groupes</a><?php endif; ?>
+                <?php if (class_exists('Parcs_HT_Admin_Guides_1178')) : ?><a class="button" href="<?php echo esc_url(add_query_arg(array('page'=>Parcs_HT_Admin_Guides_1178::PAGE),admin_url('admin.php'))); ?>">Guides pédagogiques</a><?php endif; ?>
+                <span class="button button-primary" aria-current="page">Bons découverte</span>
+            </nav>
             <p>Ce module vérifie un code postal, puis affiche votre formulaire Contact Form 7. Aucun bon n’est attribué automatiquement. Chaque parc conserve ses propres réglages.</p>
             <?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Flag de message d'information, sans mutation.
             if (isset($_GET['saved'])) : ?><div class="notice notice-success"><p>Réglages enregistrés.</p></div><?php endif; ?>
