@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.13
+Stable tag: 1.21.14
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,9 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.14 =
+* Calendrier de l’Avent : liens partenaires Facebook, Instagram et site web présentés en boutons distincts, accessibles et adaptatifs ; uniquement les destinations renseignées. Aucun changement de données.
 
 = 1.21.13 =
 * La fonction expérimentale de lecture des années publiques est déclarée automatiquement sur WordPress compatible, sans modification de wp-config.php. Autorisation administrateur obligatoire ; aucun accès en écriture. Désactivation possible par PARCS_HT_ENABLE_AI_ABILITIES=false ou via les autorisations MCP Jetpack. Disponibilité dans le connecteur officiel non garantie.

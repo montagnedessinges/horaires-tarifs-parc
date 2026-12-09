@@ -1,3 +1,8 @@
+## Calendrier de l’Avent — 09/12/2026, liens partenaires
+
+- Capture mobile MDS : les liens Instagram et Site web sont accolés. L’utilisateur demande des boutons distincts Facebook, Instagram et Site web, avec pictogrammes et retour à la ligne. Afficher seulement les URL renseignées et valides ; si Facebook manque, vérifier le champ du partenaire sans inventer de destination. Conserver les couleurs du calendrier et l’ouverture dans un nouvel onglet.
+- Le problème antérieur de clic sur les cases a été déclaré résolu par l’utilisateur ; ne pas modifier le JavaScript des cases pour cette correction visuelle. Ne modifier ni les campagnes ni les résultats. Correctif 1.21.14.
+
 ## Devis groupes — chantier 1.21.11 du 08/12/2026
 
 - Restaurer l’éditeur historique des contenus qui entourent [parc_devis_groupe] dans l’écran métier Devis groupes, sans réouvrir l’ancien écran général ni écraser les contenus des parcs. Ces contenus sont globaux à l’installation ; les conditions d’effectif sont annuelles.

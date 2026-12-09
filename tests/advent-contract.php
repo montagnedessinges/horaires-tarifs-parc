@@ -146,3 +146,11 @@ advent_check(strpos($admin, 'Aperçu Facebook') !== false && strpos($admin, 'Ape
 advent_check(strpos($uninstall, "'parcs_ht_advent'") !== false && strpos($uninstall, "'parcs_ht_advent_appearance'") !== false, 'Advent data and appearance follow the plugin uninstall data-deletion preference');
 
 echo "Advent prototype contract: OK\n";
+
+
+advent_check(strpos($advent, 'class="parcs-ht-advent-partner-actions"') !== false && strpos($advent, 'class="parcs-ht-advent-partner-action"') !== false, 'partner destinations use a dedicated button group');
+advent_check(strpos($advent, "array('facebook'=>'Facebook', 'instagram'=>'Instagram', 'site'=>") !== false && strpos($advent, 'if ($partner_links)') !== false && strpos($advent, 'if (esc_url($partner_url)') !== false, 'all three destinations are conditional on configured valid URLs');
+advent_check(strpos($advent, 'aria-hidden="true" focusable="false"') !== false && strpos($advent, 'esc_html($link[\'label\'])') !== false, 'partner icons are decorative and visible labels are escaped');
+$partner_css_start = strpos($public_css, '.parcs-ht-advent .parcs-ht-advent-partner-actions {');
+$partner_css = $partner_css_start !== false ? substr($public_css, $partner_css_start) : '';
+advent_check(strpos($partner_css, 'flex-wrap: wrap') !== false && strpos($partner_css, 'gap: .5rem') !== false && strpos($partner_css, 'min-height: 44px') !== false && strpos($partner_css, 'background: transparent') !== false, 'partner buttons wrap with accessible touch targets and transparent backgrounds');

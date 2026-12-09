@@ -1,3 +1,9 @@
+## 1.21.14 — Boutons partenaires du calendrier de l’Avent
+
+- Sépare les liens Facebook, Instagram et site web en boutons avec pictogrammes, zones tactiles de 44 px, espacement et retour à la ligne. Couleur de la campagne, libellé du site traduit, ouverture dans un nouvel onglet.
+- Conserve les URL configurées et leur validation, sans inventer de destination manquante. Aucun changement aux campagnes, lots, résultats, dates, formulaires, imports ni requêtes AJAX.
+- Ajoute des contrôles de contrat de rendu dans la CI existante.
+
 ## 1.21.13 — Découverte de la capacité IA en lecture seule
 
 - Déclare le prototype existant sur WordPress compatible sans intervention dans wp-config.php, conformément au test autorisé le 9 décembre 2026. La constante explicite false interdit la déclaration et l’exécution. Les autorisations administrateur et Jetpack restent nécessaires ; aucun accès aux brouillons, aux réglages privés ou à l’écriture. Aucun changement de thème, de stockage, de moteur métier ou de rendu public.

@@ -792,7 +792,30 @@ final class Parcs_HT_Advent {
                         <strong><?php echo esc_html(self::microcopy($campaign, 'partner_label', $language)); ?> :</strong>
                         <?php echo esc_html((string)$partner['nom']); ?>
                         <?php if (!empty($partner['logo_url'])) : ?><img src="<?php echo esc_url($partner['logo_url']); ?>" alt="<?php echo esc_attr($partner['nom']); ?>" loading="lazy" width="120"><?php endif; ?>
-                        <?php foreach (array('facebook'=>'Facebook','instagram'=>'Instagram','site'=>'Site web') as $network=>$label) : $partner_url = $network === 'site' ? (string)($partner['site_url'] ?? '') : self::partner_social_url($partner, $network); if ($partner_url !== '') : ?><a href="<?php echo esc_url($partner_url); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html($label); ?></a><?php endif; endforeach; ?>
+                        <?php
+                        $site_labels = array('fr'=>'Site web', 'en'=>'Website', 'de'=>'Webseite');
+                        $partner_links = array();
+                        foreach (array('facebook'=>'Facebook', 'instagram'=>'Instagram', 'site'=>($site_labels[$language] ?? $site_labels['fr'])) as $network=>$label) {
+                            $partner_url = $network === 'site' ? (string)($partner['site_url'] ?? '') : self::partner_social_url($partner, $network);
+                            if (esc_url($partner_url) !== '') $partner_links[$network] = array('url'=>$partner_url, 'label'=>$label);
+                        }
+                        ?>
+                        <?php if ($partner_links) : ?>
+                            <div class="parcs-ht-advent-partner-actions">
+                                <?php foreach ($partner_links as $network=>$link) : ?>
+                                    <a class="parcs-ht-advent-partner-action" href="<?php echo esc_url($link['url']); ?>" target="_blank" rel="noopener noreferrer">
+                                        <?php if ($network === 'facebook') : ?>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M14 21v-8h3l.5-3H14V8c0-1 .3-2 2-2h2V3.3c-.4-.1-1.6-.3-3-.3-3 0-5 1.8-5 5v2H7v3h3v8z"/></svg>
+                                        <?php elseif ($network === 'instagram') : ?>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor" stroke="none"/></svg>
+                                        <?php else : ?>
+                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+                                        <?php endif; ?>
+                                        <span><?php echo esc_html($link['label']); ?></span>
+                                    </a>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
                         <?php $partner_intro = self::partner_intro($campaign, $content, $partner, $language); if ($partner_intro !== '') : ?><div><?php echo wp_kses_post(wpautop($partner_intro)); ?></div><?php endif; ?>
                     </div>
                 <?php endif; ?>
