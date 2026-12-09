@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.11
+Stable tag: 1.21.12
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,10 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.12 =
+* Clarifie les canaux de vente et les anciens/nouveaux prix dans le HTML accessible des tarifs, sans changer le rendu visuel prévu, les calculs, les liens ou les réglages.
+* Complète les tests de non-régression des tarifs FR/EN/DE, cellules vides et promotions.
 
 = 1.21.11 =
 * Rétablit les contenus personnalisables avant et après le formulaire Devis groupes, avec sauvegarde ciblée et conservation de CF7.
