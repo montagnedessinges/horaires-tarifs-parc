@@ -67,6 +67,8 @@ Parcs_HT_Group_Quote_State_Normalizer::init();
 Parcs_HT_Payment_Channels::init();
 Parcs_HT_Display_Policy::init();
 Parcs_HT_Public_Visibility::init();
+require_once PARCS_HT_DIR . 'includes/class-parcs-ht-ai-abilities.php';
+Parcs_HT_AI_Abilities::init();
 Parcs_HT_Public_Content::init();
 Parcs_HT_AI_Google::init();
 Parcs_HT_Calendar_Semantic::init();
