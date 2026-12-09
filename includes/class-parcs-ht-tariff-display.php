@@ -342,7 +342,7 @@ final class Parcs_HT_Tariff_Display {
         $html = '<div class="parcs-ht-tariff-ui__list">';
         if (count($columns) > 1) {
             $html .= '<div class="parcs-ht-tariff-ui__column-row" aria-hidden="true"><span></span><div class="parcs-ht-tariff-ui__column-heads" style="--htp-ui-value-count:' . (int)count($columns) . '">';
-            foreach ($columns as $column) $html .= '<span>' . esc_html(self::tr($column['label'], $language, '')) . '</span>';
+            foreach ($columns as $column) $html .= '<span>' . esc_html(self::tr($column['label'], $language, '')) . '</span> ';
             $html .= '</div></div>';
         }
 
@@ -364,14 +364,14 @@ final class Parcs_HT_Tariff_Display {
             $html .= '<article class="parcs-ht-tariff-ui__row' . ($is_special ? ' is-special' : '') . '"' . ($row_style !== '' ? ' style="' . esc_attr($row_style) . '"' : '') . '>';
             $html .= '<div class="parcs-ht-tariff-ui__identity"><div class="parcs-ht-tariff-ui__label-line">';
             if ($is_special && (string)($row['show_special_dot'] ?? '1') === '1') $html .= '<span class="parcs-ht-tariff-ui__special-dot" aria-hidden="true"></span>';
-            $html .= '<strong>' . esc_html($label) . '</strong>';
+            $html .= '<strong>' . esc_html($label) . '</strong> ';
             if ($badge !== '') $html .= '<span class="parcs-ht-tariff-ui__badge">' . esc_html($badge) . '</span>';
             $html .= '</div>';
-            if ($subtitle !== '') $html .= '<small class="parcs-ht-tariff-ui__subtitle">' . esc_html($subtitle) . '</small>';
-            if ($note !== '') $html .= '<small class="parcs-ht-tariff-ui__row-note">' . esc_html($note) . '</small>';
-            foreach ($meta as $line) $html .= '<small class="parcs-ht-tariff-ui__meta">' . esc_html($line) . '</small>';
+            if ($subtitle !== '') $html .= '<small class="parcs-ht-tariff-ui__subtitle">' . esc_html($subtitle) . '</small> ';
+            if ($note !== '') $html .= '<small class="parcs-ht-tariff-ui__row-note">' . esc_html($note) . '</small> ';
+            foreach ($meta as $line) $html .= '<small class="parcs-ht-tariff-ui__meta">' . esc_html($line) . '</small> ';
             $html .= '</div>';
-            $html .= '<div class="parcs-ht-tariff-ui__values' . (count($cells) === 1 ? ' is-single' : '') . '" style="--htp-ui-value-count:' . (int)count($cells) . '">' . implode('', $cells) . '</div>';
+            $html .= '<div class="parcs-ht-tariff-ui__values' . (count($cells) === 1 ? ' is-single' : '') . '" style="--htp-ui-value-count:' . (int)count($cells) . '">' . implode(' ', $cells) . '</div> ';
             $html .= '</article>';
         }
         return $html . '</div>';
@@ -405,9 +405,20 @@ final class Parcs_HT_Tariff_Display {
         $attrs = $cell['url'] !== '' ? ' href="' . esc_url($cell['url']) . '"' : '';
         $classes = 'parcs-ht-tariff-ui__price' . ($cell['online'] ? ' is-online' : ' is-onsite') . ($cell['url'] !== '' ? ' is-clickable' : '');
         $html = '<' . $tag . ' class="' . esc_attr($classes) . '" data-htp-channel="' . esc_attr($cell['id']) . '"' . $attrs . '>';
-        if ($show_channel && $cell['label'] !== '') $html .= '<span class="parcs-ht-tariff-ui__channel">' . esc_html($cell['label']) . '</span>';
-        if ($cell['special'] && $cell['old'] !== '') $html .= '<del>' . esc_html($cell['old']) . '</del>';
-        $html .= '<b>' . esc_html($cell['value']) . '</b>';
+        // Keep the existing visual layout, but associate each amount with its channel in the HTML.
+        // Do not infer a label or a price when the configured cell is empty.
+        if ($cell['label'] !== '') {
+            if ($show_channel) {
+                $html .= '<span class="parcs-ht-tariff-ui__channel">' . esc_html($cell['label']) . '</span> ';
+            } else {
+                $html .= '<span class="screen-reader-text parcs-ht-tariff-ui__sr-label">' . esc_html($cell['label']) . ': </span>';
+            }
+        }
+        if ($cell['special'] && $cell['old'] !== '') {
+            $html .= '<del><span class="screen-reader-text parcs-ht-tariff-ui__sr-label">' . esc_html(self::t($language, 'Ancien tarif', 'Previous price', 'Alter Preis')) . ': </span>' . esc_html($cell['old']) . '</del> ';
+            $html .= '<span class="screen-reader-text parcs-ht-tariff-ui__sr-label">' . esc_html(self::t($language, 'Tarif actuel', 'Current price', 'Aktueller Preis')) . ': </span>';
+        }
+        $html .= '<b>' . esc_html($cell['value']) . '</b> ';
         if ($cell['url'] !== '') $html .= '<span class="screen-reader-text"> — ' . esc_html(self::t($language, 'ouvrir la billetterie', 'open ticketing', 'Ticketshop öffnen')) . '</span>';
         return $html . '</' . $tag . '>';
     }
