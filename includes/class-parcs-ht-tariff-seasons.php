@@ -81,6 +81,8 @@ final class Parcs_HT_Tariff_Seasons {
         if ($public && $year === '') {
             // Sans saison tarifaire autorisée, aucun ancien tarif global ne doit servir de secours public.
             $value['tariffs'] = array('individual'=>array(),'reduced'=>array(),'groups'=>array(),'columns'=>array('individual'=>array(),'reduced'=>array(),'groups'=>array()),'notes'=>array(),'payment_methods'=>array(),'payment_items'=>array(),'print'=>array());
+            if (isset($value['general']) && is_array($value['general'])) $value['general']['year'] = '';
+            $value['active_season_year'] = '';
         }
         // La visibilité est appliquée au rendu, jamais à l'option pouvant être réenregistrée.
         self::$filtering = false;

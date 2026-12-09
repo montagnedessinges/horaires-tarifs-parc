@@ -455,6 +455,7 @@ final class Parcs_HT_Shortcodes {
         $language = self::export_language();
         $settings = Parcs_HT_Defaults::settings();
         $ctx = self::schedule_export_context($settings, $language);
+        self::require_export_public_year($ctx, 'calendar');
         $slug = sanitize_title($ctx['park'] ?: 'parc');
         $year = $ctx['year'] !== '' ? '-' . $ctx['year'] : '';
         self::serve_cached_pdf('planning', $ctx['language'], $ctx['year'], $slug . '-planning-horaires' . $year . '.pdf', static function() use ($ctx) {
@@ -466,10 +467,14 @@ final class Parcs_HT_Shortcodes {
         unset($settings);
         $all = Parcs_HT_Defaults::all_settings();
         $year = Parcs_HT_Defaults::select_season_year($all);
+        if (class_exists('Parcs_HT_Public_Visibility')) {
+            $years = Parcs_HT_Public_Visibility::calendar_years();
+            if (!in_array((string)$year, $years, true)) $year = $years ? (string)reset($years) : '';
+        }
         $season = ($year !== '' && isset($all['seasons'][$year]) && is_array($all['seasons'][$year]))
             ? $all['seasons'][$year] : array();
 
-        if (class_exists('Parcs_HT_WordPress_Events')) $season = Parcs_HT_WordPress_Events::season($season, $year, $language);
+        if ($year !== '' && class_exists('Parcs_HT_WordPress_Events')) $season = Parcs_HT_WordPress_Events::season($season, $year, $language);
 
         $park = Parcs_HT_Schedule::translation($all['general']['park_name'] ?? array(), $language, '');
         if ($language === 'fr') {
@@ -754,6 +759,7 @@ final class Parcs_HT_Shortcodes {
         $language = self::export_language();
         $settings = Parcs_HT_Defaults::settings();
         $ctx = self::tariff_export_context($settings, $language);
+        self::require_export_public_year($ctx, 'retail');
         nocache_headers();
         header('Content-Type: text/html; charset=' . get_bloginfo('charset'));
         echo '<!doctype html><html lang="'.esc_attr($language).'"><head><meta charset="'.esc_attr(get_bloginfo('charset')).'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.esc_html($ctx['title']).'</title>';
@@ -775,9 +781,10 @@ final class Parcs_HT_Shortcodes {
         $language = self::export_language();
         $settings = Parcs_HT_Defaults::settings();
         $ctx = self::tariff_export_context($settings, $language);
+        self::require_export_public_year($ctx, 'retail');
         $orientation = (string)($ctx['print']['orientation'] ?? 'portrait');
         $slug = sanitize_title($ctx['park'] ?: 'tarifs');
-        $year = !empty($settings['general']['year']) ? '-' . $settings['general']['year'] : '';
+        $year = $ctx['year'] !== '' ? '-' . $ctx['year'] : '';
         self::serve_cached_pdf('tarifs-' . $orientation, $language, ltrim($year, '-'), $slug . '-tarifs' . $year . '.pdf', static function() use ($ctx, $orientation) {
             return Parcs_HT_Shortcodes::build_tariff_pdf($ctx, $orientation === 'landscape');
         });
@@ -788,16 +795,35 @@ final class Parcs_HT_Shortcodes {
         foreach (array('fr','en','de') as $language) {
             $schedule = self::schedule_export_context($settings, $language);
             $schedule_year = (string)($schedule['year'] ?? '');
-            self::build_cached_pdf('planning', $language, $schedule_year, static function () use ($schedule) {
-                return Parcs_HT_Shortcodes::build_schedule_pdf($schedule);
-            });
+            if (self::export_year_is_public($schedule, 'calendar')) {
+                self::build_cached_pdf('planning', $language, $schedule_year, static function () use ($schedule) {
+                    return Parcs_HT_Shortcodes::build_schedule_pdf($schedule);
+                });
+            }
 
             $tariffs = self::tariff_export_context($settings, $language);
             $orientation = (string)($tariffs['print']['orientation'] ?? 'portrait');
-            self::build_cached_pdf('tarifs-'.$orientation, $language, (string)($tariffs['year'] ?? ''), static function () use ($tariffs, $orientation) {
-                return Parcs_HT_Shortcodes::build_tariff_pdf($tariffs, $orientation === 'landscape');
-            });
+            if (self::export_year_is_public($tariffs, 'retail')) {
+                self::build_cached_pdf('tarifs-'.$orientation, $language, (string)($tariffs['year'] ?? ''), static function () use ($tariffs, $orientation) {
+                    return Parcs_HT_Shortcodes::build_tariff_pdf($tariffs, $orientation === 'landscape');
+                });
+            }
         }
+    }
+
+    // These are legacy public endpoints, including authenticated calls to admin-post.php.
+    // They must not resurrect a withdrawn season through an implicit fallback.
+    private static function export_year_is_public($ctx, $kind) {
+        $year = (string)($ctx['year'] ?? '');
+        if ($year === '' || !class_exists('Parcs_HT_Public_Visibility')) return false;
+        $years = $kind === 'calendar' ? Parcs_HT_Public_Visibility::calendar_years() : Parcs_HT_Public_Visibility::retail_years();
+        return in_array($year, $years, true);
+    }
+
+    private static function require_export_public_year($ctx, $kind) {
+        if (self::export_year_is_public($ctx, $kind)) return;
+        nocache_headers();
+        wp_die('Ce document n’est pas disponible.', '', array('response'=>404));
     }
 
     private static function serve_cached_pdf($type, $language, $year, $download_name, $builder) {

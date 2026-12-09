@@ -133,3 +133,6 @@
   .parcs-ht-tariff-ui__price b{font-size:17px}
   .parcs-ht-tariff-ui__tab,.parcs-ht-tariff-year-tab-ui{padding-left:11px;padding-right:11px}
 }
+
+/* Accessible tariff context: scoped so the visual grid stays unchanged, even without theme helpers. */
+.parcs-ht-tariff-ui__price .parcs-ht-tariff-ui__sr-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}

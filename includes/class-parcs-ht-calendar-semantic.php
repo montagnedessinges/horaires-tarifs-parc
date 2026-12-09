@@ -272,6 +272,9 @@ final class Parcs_HT_Calendar_Semantic {
         $language = in_array($language, array('fr', 'en', 'de'), true) ? $language : (class_exists('Parcs_HT_Schedule') ? Parcs_HT_Schedule::language() : 'fr');
         $labels = self::labels($language);
         $allowed_years = self::normalize_years($allowed_years);
+        $group_years = is_array($allowed_years) && class_exists('Parcs_HT_Public_Visibility') && method_exists('Parcs_HT_Public_Visibility', 'group_schedule_years')
+            ? Parcs_HT_Public_Visibility::group_schedule_years()
+            : array();
         $all = Parcs_HT_Defaults::all_settings();
         $seasons = is_array($all['seasons'] ?? null) ? $all['seasons'] : array();
         if (!$seasons) return '';
@@ -283,6 +286,9 @@ final class Parcs_HT_Calendar_Semantic {
             $year = (string)$year;
             if (is_array($allowed_years)) {
                 if (!in_array($year, $allowed_years, true)) continue;
+                // An explicit scope may narrow the public calendar or expose published group hours.
+                // It must never bypass the effective visibility of both modules.
+                if (!self::public_season($year, $season) && !in_array($year, $group_years, true)) continue;
             } elseif (!self::public_season($year, $season)) {
                 continue;
             }

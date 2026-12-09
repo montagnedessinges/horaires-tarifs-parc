@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Gestion du parc
  * Description: Gestion centralisée des horaires, calendriers, tarifs, événements, devis et outils du parc.
- * Version: 1.21.11
+ * Version: 1.21.12
  * Update URI: https://github.com/montagnedessinges/horaires-tarifs-parc
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('PARCS_HT_VERSION', '1.21.11');
+define('PARCS_HT_VERSION', '1.21.12');
 define('PARCS_HT_FILE', __FILE__);
 define('PARCS_HT_DIR', plugin_dir_path(__FILE__));
 define('PARCS_HT_URL', plugin_dir_url(__FILE__));
@@ -67,6 +67,8 @@ Parcs_HT_Group_Quote_State_Normalizer::init();
 Parcs_HT_Payment_Channels::init();
 Parcs_HT_Display_Policy::init();
 Parcs_HT_Public_Visibility::init();
+require_once PARCS_HT_DIR . 'includes/class-parcs-ht-ai-abilities.php';
+Parcs_HT_AI_Abilities::init();
 Parcs_HT_Public_Content::init();
 Parcs_HT_AI_Google::init();
 Parcs_HT_Calendar_Semantic::init();

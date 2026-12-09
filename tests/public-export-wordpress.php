@@ -5,6 +5,16 @@ $phase = getenv('HTP_EXPORT_PHASE');
 $scenario = getenv('HTP_EXPORT_SCENARIO') ?: 'mds';
 $directory = getenv('HTP_EXPORT_SNAPSHOTS') ?: '/tmp/htp-export-snapshots';
 function export_wp_expect($ok, $message) { if (!$ok) throw new RuntimeException($message); }
+// Compare the historical visual markup, excluding only the intended accessibility additions.
+function export_wp_visual_tariff_markup($html) {
+    $html = preg_replace_callback('~<article class="parcs-ht-tariff-ui__row[^"]*"[^>]*>.*?</article>~s', static function ($match) {
+        $row = preg_replace('~<span class="screen-reader-text parcs-ht-tariff-ui__sr-label">[^<]*</span>~', '', $match[0]);
+        return preg_replace('~(</(?:strong|small|span|del|b|a|div)>) (?=<)~', '$1', $row);
+    }, $html);
+    return preg_replace_callback('~<div class="parcs-ht-tariff-ui__column-row"[^>]*>.*?</div></div>~s', static function ($match) {
+        return str_replace('</span> ', '</span>', $match[0]);
+    }, $html);
+}
 function export_wp_call($method, $args) {
     $r = new ReflectionMethod('Parcs_HT_Shortcodes', $method);
     $r->setAccessible(true);
@@ -25,7 +35,7 @@ if ($phase === 'seed') {
         $season['group_tariffs_visible'] = '1';
         $season['groups_schedule_visible'] = '1';
         $season['public_display_from'] = '';
-        $season['public_display_until'] = '';
+        $season['public_display_until'] = $scenario === 'withdrawn' ? '2000-01-01' : '';
         $season['season_start'] = $year . '-01-01';
         $season['season_end'] = $year . '-12-31';
         $season['regular_periods'] = array(array('enabled'=>'1','start'=>$year.'-01-01','end'=>$year.'-12-31','weekdays'=>array('1','2','3','4','5','6','7'),'open'=>'09:00','close'=>'18:00'));
@@ -45,6 +55,24 @@ if ($phase === 'seed') {
 wp_set_current_user(0);
 require_once PARCS_HT_DIR . 'includes/class-parcs-ht-shortcodes.php';
 $before = get_option(Parcs_HT_Defaults::OPTION);
+if ($phase === 'withdrawn') {
+    // All stored seasons exist but have been withdrawn from every public module.
+    export_wp_expect(count($before['seasons']) === 2, 'Fixture must retain both seasons in storage');
+    export_wp_expect(Parcs_HT_Public_Visibility::calendar_years() === array(), 'Withdrawn calendar years still public');
+    export_wp_expect(Parcs_HT_Public_Visibility::retail_years() === array(), 'Withdrawn tariff years still public');
+    foreach (array('fr','en','de') as $lang) {
+        $settings = Parcs_HT_Defaults::settings();
+        $schedule = export_wp_call('schedule_export_context', array($settings,$lang));
+        $tariffs = export_wp_call('tariff_export_context', array($settings,$lang));
+        export_wp_expect($schedule['year'] === '' && $schedule['regular_periods'] === array(), 'Withdrawn schedule resurrected: '.$lang);
+        export_wp_expect(!export_wp_call('export_year_is_public', array($schedule,'calendar')), 'Withdrawn planning endpoint accepted');
+        export_wp_expect(!export_wp_call('export_year_is_public', array($tariffs,'retail')), 'Withdrawn tariff endpoint accepted');
+        export_wp_expect($tariffs['groups'] === array(), 'Withdrawn tariff data in export context');
+    }
+    export_wp_expect(get_option(Parcs_HT_Defaults::OPTION) === $before, 'Withdrawn season read modified storage');
+    echo "PASS: withdrawn export contexts and preserved storage\n";
+    return;
+}
 export_wp_expect(count(Parcs_HT_Public_Visibility::calendar_years()) === 2, 'Fixture calendars not published');
 export_wp_expect(count(Parcs_HT_Public_Visibility::retail_years()) === ($scenario === 'groups-only' ? 0 : 2), 'Fixture retail visibility incorrect');
 $results = array();
@@ -90,6 +118,6 @@ if ($phase === 'baseline') {
     file_put_contents($file, wp_json_encode($results));
 } else {
     $expected = json_decode(file_get_contents($file),true);
-    foreach ($results as $key=>$html) export_wp_expect(isset($expected[$key]) && $expected[$key] === $html, 'HTML changed outside export controls: '.$scenario.' '.$key);
+    foreach ($results as $key=>$html) export_wp_expect(isset($expected[$key]) && export_wp_visual_tariff_markup($expected[$key]) === export_wp_visual_tariff_markup($html), 'HTML changed outside export controls and the tested tariff accessibility context: '.$scenario.' '.$key);
 }
 echo "PASS ".$phase." ".$scenario.": 15 shortcode renders, reflection calls, PDF builders, routes and data isolation\n";

@@ -134,4 +134,26 @@ $textMissing = html_entity_decode(strip_tags($htmlMissing), ENT_QUOTES, 'UTF-8')
 surface1202_assert(strpos($htmlMissing, 'data-group-active-year="2027"') !== false, 'requested public tariff year remains the active server-rendered year');
 surface1202_assert(strpos($textMissing, 'Les horaires d’ouverture ne sont pas disponibles pour cette année.') !== false, 'unavailable-hours message is emitted when it is actually true');
 
+// A year fully withdrawn must not be reintroduced by a stale explicit scope.
+$GLOBALS['surface1202_calendar_years'] = array('2026');
+$GLOBALS['surface1202_schedule_years'] = array('2026');
+$GLOBALS['surface1202_tariff_years'] = array('2026');
+foreach (array('fr','en','de') as $lang) {
+    $withdrawn = Parcs_HT_Calendar_Semantic::render($lang, array('2027'));
+    surface1202_assert($withdrawn === '', 'withdrawn year excluded from explicit semantic scope: ' . $lang);
+    $mixed = Parcs_HT_Calendar_Semantic::render($lang, array('2026','2027'));
+    surface1202_assert(strpos($mixed, 'data-htp-semantic-year="2026"') !== false && strpos($mixed, 'data-htp-semantic-year="2027"') === false && strpos($mixed, '09:30') === false, 'mixed explicit scope excludes withdrawn year: ' . $lang);
+    $GLOBALS['surface1202_inline'] = array();
+    $_GET = array('htp_group_year'=>'2027');
+    $portal = Parcs_HT_Group_Portal::render($lang);
+    surface1202_assert(strpos($portal, 'data-group-year="2027"') === false && strpos($portal, 'Tarif groupe 2027') === false && strpos($portal, 'data-htp-semantic-year="2027"') === false && strpos(implode("\n", $GLOBALS['surface1202_inline']), '"2027"') === false, 'withdrawn year absent from portal and inline data: ' . $lang);
+}
+require_once $root . '/includes/class-parcs-ht-ai-google.php';
+$schema = new ReflectionMethod('Parcs_HT_AI_Google', 'opening_hours');
+$schema->setAccessible(true);
+$hours = $schema->invoke(null);
+surface1202_assert(strpos(wp_json_encode($hours), '2027') === false && strpos(wp_json_encode($hours), '2026') !== false, 'schema only contains effective visitor calendar years');
+$GLOBALS['surface1202_calendar_years'] = array();
+surface1202_assert($schema->invoke(null) === array(array(), array()), 'schema contains no hours when every visitor season is withdrawn');
+surface1202_assert(Parcs_HT_Calendar_Semantic::render('fr') === '', 'no semantic visitor calendar when all visitor seasons are withdrawn');
 echo "Public surface 1.20.2 runtime OK.\n";

@@ -1,3 +1,13 @@
+## 1.21.12 — Lisibilité sémantique et accessibilité des tarifs
+
+- Associe chaque prix à son canal de vente dans le HTML initial, même lorsque les libellés visuels restent dans les en-têtes. Ajoute les séparations textuelles et distingue ancien tarif et tarif actuel pour les promotions.
+- Préserve le moteur canonique, les années, les colonnes, l’ordre Sur place puis En ligne, les liens de billetterie, les cellules vides, les couleurs et les règles de visibilité. Aucun changement de stockage ni nouveau script.
+- Étend les tests existants de rendu tarifaire FR/EN/DE ; contrôle du ZIP de recette par la CI existante. Voir `AUDIT-2026-12-09-SEO-GEO-2027.md`.
+
+- Protège le calendrier sémantique, les horaires JSON-LD, le millésime public et les anciens endpoints PDF/impression contre le repli sur une saison retirée. Les moteurs PDF et les données enregistrées sont conservés ; la régénération ne produit pas de document pour un module non publié.
+- Ajoute un prototype facultatif WordPress Abilities API, désactivé par défaut, lecture seule et réservé aux administrateurs : années publiques par module. Aucun nouveau formulaire, aucune fonction d’écriture, aucun stockage ni appel externe. Compatibilité avec le connecteur ChatGPT officiel non confirmée.
+- Maintient les contrôles historiques de rendu et d’assets en isolant uniquement les ajouts d’accessibilité testés ; complète les tests des saisons et des autorisations sur WordPress réel.
+
 ## 1.21.11 — Restauration de l’éditeur Devis groupes et effectif facultatif
 
 - Réexpose les titres, introductions, messages, liens rapides, blocs et accordéons dans l’écran Devis groupes. La sauvegarde ciblée remplace uniquement les champs de contenu, y compris les listes vidées volontairement, sans modifier les shortcodes CF7.

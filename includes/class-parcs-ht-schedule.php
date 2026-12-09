@@ -327,12 +327,13 @@ final class Parcs_HT_Schedule {
             if (array_key_exists($key, $general)) $public_general[$key] = $general[$key];
         }
 
+        $active_year = Parcs_HT_Defaults::select_season_year($all);
         return array(
             'timezone' => isset($all['timezone']) ? $all['timezone'] : 'Europe/Paris',
             'general' => $public_general,
             'seasons' => $published,
             'alerts' => self::enabled_rows(isset($all['alerts']) ? $all['alerts'] : array()),
-            'activeSeasonYear' => Parcs_HT_Defaults::select_season_year($all),
+            'activeSeasonYear' => isset($published[$active_year]) ? (string)$active_year : '',
         );
     }
 
