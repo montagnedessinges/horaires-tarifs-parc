@@ -4,6 +4,15 @@ Ce fichier est destiné à toute IA, tout agent de code ou tout développeur qui
 
 Il complète les issues, audits, changelogs et documents de version. Son objectif principal est d'éviter les faux diagnostics, les couches techniques supplémentaires inutiles et les corrections qui recréent une fonction déjà existante.
 
+## 0. Consignes prioritaires du 9 décembre 2026
+
+- **Cadrage ≠ développement.** Si Tanguy demande de noter, préparer, auditer ou écrire ce qu'il faut faire pour la prochaine version, consigner le cahier des charges dans GitHub, sans modifier le code, changer le numéro de version, ouvrir une PR de code, publier ou installer une release. Attendre une demande explicite de développement.
+- **Coder pour les humains.** Préférer des noms explicites, des fonctions courtes, une responsabilité claire et des commentaires utiles qui expliquent les décisions métier. Respecter les conventions PHP/WordPress, le style du dépôt et les fonctions existantes. Éviter la complexité, les couches de compatibilité superflues et les refontes non demandées. Vérifier les sources techniques officielles et les licences si nécessaire.
+- **Une seule vérité publique pour chaque journée.** Les horaires exceptionnels remplacent intégralement les horaires habituels aux dates concernées. Une fermeture exceptionnelle interdit toute ouverture ce jour-là. Préserver les données de base en administration et rétablir leur effet si l'exception disparaît. HTML, JavaScript, Schema.org et exports concernés doivent refléter les mêmes états effectifs, sans ambiguïté. Réutiliser le moteur canonique.
+- **MCP / Abilities expérimental : abandonné.** À la prochaine mise à jour explicitement autorisée, retirer le prototype introduit en 1.21.12/1.21.13 et ses seuls tests et hooks dédiés. Préserver Jetpack, le connecteur WordPress général, les fonctionnalités SEO/IA & Google, la FAQ et l'historique Git. Ne pas développer d'alternative.
+- **Preuves avant statut vert.** Distinguer vérifications code, CI, production, HTML sans JS et indexation réelle. « Corrigé » / « Vérifié » uniquement si le contrôle correspondant a réussi. Le nettoyage des anciens devis CF7 est terminé à la demande de l'utilisateur ; ne pas le confondre avec les exports publics horaires/tarifs.
+- **Cahier des charges actuel : [issue #143](https://github.com/montagnedessinges/horaires-tarifs-parc/issues/143).** Version de référence constatée au cadrage : 1.21.14 ; vérifier la dernière version à la reprise. La branche expérimentale `fix/schema-effective-hours-12115` est incomplète, non fusionnée et non validée : ne pas la fusionner ni la publier. Reprendre le besoin et vérifier les essais plutôt que les considérer comme des corrections acquises. Cette section prévaut sur les anciennes instructions contraires de l'audit et des changelogs.
+
 ## 1. Règle fondamentale : diagnostiquer avant de développer
 
 Quand l'utilisateur signale « ça ne marche pas », « ça ne s'enregistre pas », « ça ne s'affiche pas », « le bouton manque », etc., **ne pas conclure immédiatement qu'il faut modifier le code**.
