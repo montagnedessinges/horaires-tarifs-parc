@@ -82,7 +82,7 @@ final class Parcs_HT_Defaults {
         );
     }
 }
-final class Parcs_HT_Schedule { public static function language() { return 'fr'; } }
+require_once (getenv('PLUGIN_ROOT') ?: dirname(__DIR__)) . '/includes/class-parcs-ht-schedule.php';
 final class Parcs_HT_Public_Visibility {
     public static function raw_season($year) { $all=Parcs_HT_Defaults::all_settings(); return $all['seasons'][(string)$year] ?? array(); }
     public static function group_schedule_years() { return $GLOBALS['surface1202_schedule_years']; }
