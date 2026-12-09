@@ -156,6 +156,85 @@ final class Parcs_HT_Schedule {
         return $closed;
     }
 
+    /**
+     * Read-only projection for semantic HTML and structured data.
+     * Resolve each date with the existing business rule; compress identical
+     * weekly runs without changing stored rows or interactive calendar behavior.
+     */
+    public static function opening_projection($season, $general = array(), $timezone = 'Europe/Paris') {
+        $start = (string)($season['season_start'] ?? '');
+        $end = (string)($season['season_end'] ?? '');
+        $result = array('regular_periods'=>array(), 'exceptions'=>array());
+        if (!self::valid_date($start) || !self::valid_date($end) || $start > $end) return $result;
+        $tz = new DateTimeZone(self::timezone(array('timezone'=>$timezone)));
+        $first = new DateTimeImmutable($start, $tz);
+        $last = new DateTimeImmutable($end, $tz);
+        if ($first->diff($last)->days >= 740) return $result;
+
+        $baseline = $season;
+        $baseline['exceptions'] = array();
+        $winners = array();
+        $special = array();
+        for ($date = $first; $date <= $last; $date = $date->modify('+1 day')) {
+            $ymd = $date->format('Y-m-d');
+            $regular = self::resolve_day($baseline, $general, $ymd, $timezone);
+            if (!empty($regular['open']) && !empty($regular['period'])) {
+                $row = $regular['period'];
+                $key = serialize($row);
+                if (!isset($winners[$key])) $winners[$key] = array('row'=>$row, 'days'=>array());
+                $winners[$key]['days'][$date->format('N')][] = $date;
+            }
+            $actual = self::resolve_day($season, $general, $ymd, $timezone);
+            if (!empty($actual['exceptional']) && !empty($actual['exception'])) {
+                $row = $actual['exception'];
+                $key = serialize($row);
+                $previous = count($special) - 1;
+                if ($previous >= 0 && $special[$previous]['key'] === $key && $special[$previous]['last']->modify('+1 day') == $date) {
+                    $special[$previous]['last'] = $date;
+                } else {
+                    $special[] = array('key'=>$key, 'row'=>$row, 'first'=>$date, 'last'=>$date);
+                }
+            }
+        }
+        foreach ($winners as $winner) {
+            $row = $winner['row'];
+            $lower = max($start, (string)$row['start']);
+            $upper = min($end, (string)$row['end']);
+            $ranges = array();
+            foreach ($winner['days'] as $weekday => $dates) {
+                $runs = array();
+                foreach ($dates as $date) {
+                    $previous = count($runs) - 1;
+                    if ($previous >= 0 && $runs[$previous][1]->modify('+7 days') == $date) {
+                        $runs[$previous][1] = $date;
+                    } else {
+                        $runs[] = array($date, $date);
+                    }
+                }
+                foreach ($runs as $run) {
+                    // Pad only through dates that cannot contain another instance
+                    // of this weekday; the dayOfWeek restriction remains exact.
+                    $from = max($lower, $run[0]->modify('-6 days')->format('Y-m-d'));
+                    $through = min($upper, $run[1]->modify('+6 days')->format('Y-m-d'));
+                    $range_key = $from . '|' . $through;
+                    if (!isset($ranges[$range_key])) $ranges[$range_key] = array_replace($row, array('start'=>$from, 'end'=>$through, 'weekdays'=>array()));
+                    $ranges[$range_key]['weekdays'][] = (string)$weekday;
+                }
+            }
+            foreach ($ranges as $projected) {
+                sort($projected['weekdays'], SORT_NUMERIC);
+                $result['regular_periods'][] = $projected;
+            }
+        }
+        foreach ($special as $run) {
+            $result['exceptions'][] = array_replace($run['row'], array(
+                'start'=>$run['first']->format('Y-m-d'),
+                'end'=>$run['last']->format('Y-m-d'),
+            ));
+        }
+        return $result;
+    }
+
     public static function calendar_items($season, $date, $language) {
         $out = array();
         foreach ((array)($season['special_periods'] ?? array()) as $row) {
