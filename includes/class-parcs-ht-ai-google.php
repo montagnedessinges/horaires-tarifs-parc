@@ -201,6 +201,9 @@ final class Parcs_HT_AI_Google {
 
     private static function public_season($year, $season) {
         if (!is_array($season)) return false;
+        if (class_exists('Parcs_HT_Public_Visibility') && method_exists('Parcs_HT_Public_Visibility', 'calendar_years')) {
+            return in_array((string)$year, Parcs_HT_Public_Visibility::calendar_years(), true);
+        }
         if (class_exists('Parcs_HT_Public_Visibility')) {
             $state = Parcs_HT_Public_Visibility::scheduled_state((string)$year);
             if ($state === 'on') return true;
