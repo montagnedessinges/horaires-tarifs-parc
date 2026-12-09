@@ -25,14 +25,16 @@ $root = getenv('PLUGIN_ROOT') ?: dirname(__DIR__);
 require_once $root . '/includes/class-parcs-ht-ai-abilities.php';
 Parcs_HT_AI_Abilities::init();
 ai_ability_expect(count($GLOBALS['hooks']) === 2, 'Only the native registry hooks may be added');
+if (getenv('HTP_AI_PROBE_DISABLED') === '1') define('PARCS_HT_ENABLE_AI_ABILITIES', false);
 call_user_func($GLOBALS['hooks']['wp_abilities_api_categories_init']);
 call_user_func($GLOBALS['hooks']['wp_abilities_api_init']);
-ai_ability_expect(!$GLOBALS['registered'] && !$GLOBALS['categories'], 'No registration by default');
-$GLOBALS['can_manage'] = true;
-ai_ability_expect(Parcs_HT_AI_Abilities::read_public_seasons() instanceof WP_Error, 'Disabled probe denies even administrators');
-define('PARCS_HT_ENABLE_AI_ABILITIES', true);
-call_user_func($GLOBALS['hooks']['wp_abilities_api_categories_init']);
-call_user_func($GLOBALS['hooks']['wp_abilities_api_init']);
+if (defined('PARCS_HT_ENABLE_AI_ABILITIES')) {
+    ai_ability_expect(!$GLOBALS['registered'] && !$GLOBALS['categories'], 'Explicit opt-out prevents registration');
+    $GLOBALS['can_manage'] = true;
+    ai_ability_expect(Parcs_HT_AI_Abilities::read_public_seasons() instanceof WP_Error, 'Opt-out denies even administrators');
+    echo "AI abilities probe: explicit opt-out OK.\n";
+    return;
+}
 ai_ability_expect(count($GLOBALS['registered']) === 1 && count($GLOBALS['categories']) === 1, 'Only one probe may be registered');
 $ability = $GLOBALS['registered'][Parcs_HT_AI_Abilities::NAME];
 ai_ability_expect($ability['meta']['annotations']['readonly'] === true && $ability['meta']['annotations']['destructive'] === false, 'Read-only annotation required');
@@ -41,4 +43,4 @@ ai_ability_expect(call_user_func($ability['permission_callback']) === false && c
 $GLOBALS['can_manage'] = true;
 ai_ability_expect(call_user_func($ability['permission_callback']) === true, 'Authorized administrator allowed');
 ai_ability_expect(call_user_func($ability['execute_callback']) === array('calendar'=>array('2026'), 'individual_tariffs'=>array(), 'group_schedule'=>array('2027'), 'group_tariffs'=>array('2027')), 'Respect independent public modules and allow only projected years');
-echo "Optional AI abilities probe: disabled by default, permissions and public projection OK.\n";
+echo "AI abilities probe: default discovery, permissions and public projection OK.\n";
