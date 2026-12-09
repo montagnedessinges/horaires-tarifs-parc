@@ -1,3 +1,8 @@
+## 1.21.13 — Découverte de la capacité IA en lecture seule
+
+- Déclare le prototype existant sur WordPress compatible sans intervention dans wp-config.php, conformément au test autorisé le 9 décembre 2026. La constante explicite false interdit la déclaration et l’exécution. Les autorisations administrateur et Jetpack restent nécessaires ; aucun accès aux brouillons, aux réglages privés ou à l’écriture. Aucun changement de thème, de stockage, de moteur métier ou de rendu public.
+- Tests de découverte par défaut, de désactivation et de permissions. La compatibilité avec le connecteur officiel reste à vérifier : ce client filtre les capacités tierces.
+
 ## 1.21.12 — Lisibilité sémantique et accessibilité des tarifs
 
 - Associe chaque prix à son canal de vente dans le HTML initial, même lorsque les libellés visuels restent dans les en-têtes. Ajoute les séparations textuelles et distingue ancien tarif et tarif actuel pour les promotions.
