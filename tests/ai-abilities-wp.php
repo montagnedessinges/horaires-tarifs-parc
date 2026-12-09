@@ -4,10 +4,10 @@ if (!defined('ABSPATH') || !defined('WP_CLI') || !WP_CLI) exit(1);
 function ai_wp_expect($ok, $message) { if (!$ok) throw new RuntimeException($message); }
 ai_wp_expect(function_exists('wp_has_ability') && function_exists('wp_get_ability'), 'Real WordPress Abilities API is required for this CI check');
 $name = Parcs_HT_AI_Abilities::NAME;
-$enabled = defined('PARCS_HT_ENABLE_AI_ABILITIES') && PARCS_HT_ENABLE_AI_ABILITIES === true;
+$enabled = !defined('PARCS_HT_ENABLE_AI_ABILITIES') || PARCS_HT_ENABLE_AI_ABILITIES === true;
 if (!$enabled) {
-    ai_wp_expect(!wp_has_ability($name), 'Optional probe must not register by default');
-    echo "PASS: native ability absent with the default configuration\n";
+    ai_wp_expect(!wp_has_ability($name), 'Explicit opt-out must prevent registration');
+    echo "PASS: native ability absent with explicit opt-out\n";
     return;
 }
 ai_wp_expect(wp_has_ability($name), 'Native ability failed to register');
