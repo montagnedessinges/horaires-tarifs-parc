@@ -245,6 +245,10 @@ final class Parcs_HT_AI_Google {
             if (!self::public_season($year, $season)) continue;
             $season_start = (string)($season['season_start'] ?? '');
             $season_end = (string)($season['season_end'] ?? '');
+            if (class_exists('Parcs_HT_WordPress_Events')) $season = Parcs_HT_WordPress_Events::season($season, (string)$year, self::current_language());
+            $projection = Parcs_HT_Schedule::opening_projection($season, (array)($all['general'] ?? array()), Parcs_HT_Schedule::timezone($all));
+            $season['regular_periods'] = $projection['regular_periods'];
+            $season['exceptions'] = $projection['exceptions'];
             foreach ((array)($season['regular_periods'] ?? array()) as $row) {
                 if (!is_array($row) || (string)($row['enabled'] ?? '0') !== '1') continue;
                 $opens = self::valid_time($row['open'] ?? '');
