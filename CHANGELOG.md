@@ -1,3 +1,8 @@
+## 1.21.15 — Horaires publics effectifs et données structurées
+
+- Réutilise le moteur journalier canonique pour projeter les horaires habituels et exceptions dans le calendrier sémantique et Schema.org. Les périodes superposées ne publient que la règle effectivement gagnante, les exceptions hors saison restent en base mais ne sont pas projetées. Conserve les créneaux fractionnés, les motifs publics, les données enregistrées et le calendrier interactif. Les plages effectives sont regroupées par jour de semaine pour limiter le volume HTML et JSON-LD.
+- Aucun changement des paramètres de devis, de la FAQ importée, du thème ou des autorisations MCP. La piste d’intégration MCP est abandonnée sur demande ; aucun développement supplémentaire de ce module.
+
 ## 1.21.14 — Boutons partenaires du calendrier de l’Avent
 
 - Sépare les liens Facebook, Instagram et site web en boutons avec pictogrammes, zones tactiles de 44 px, espacement et retour à la ligne. Couleur de la campagne, libellé du site traduit, ouverture dans un nouvel onglet.
