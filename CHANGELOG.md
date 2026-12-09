@@ -1,3 +1,9 @@
+## 1.21.12 — Lisibilité sémantique et accessibilité des tarifs
+
+- Associe chaque prix à son canal de vente dans le HTML initial, même lorsque les libellés visuels restent dans les en-têtes. Ajoute les séparations textuelles et distingue ancien tarif et tarif actuel pour les promotions.
+- Préserve le moteur canonique, les années, les colonnes, l’ordre Sur place puis En ligne, les liens de billetterie, les cellules vides, les couleurs et les règles de visibilité. Aucun changement de stockage ni nouveau script.
+- Étend les tests existants de rendu tarifaire FR/EN/DE ; contrôle du ZIP de recette par la CI existante. Voir `AUDIT-2026-12-09-SEO-GEO-2027.md`.
+
 ## 1.21.11 — Restauration de l’éditeur Devis groupes et effectif facultatif
 
 - Réexpose les titres, introductions, messages, liens rapides, blocs et accordéons dans l’écran Devis groupes. La sauvegarde ciblée remplace uniquement les champs de contenu, y compris les listes vidées volontairement, sans modifier les shortcodes CF7.
