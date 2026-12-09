@@ -26,6 +26,12 @@ function wp_json_encode($value) { return json_encode($value); }
 class Parcs_HT_Defaults {
     const OPTION = 'parcs_ht_settings';
     public static function all_settings() { return $GLOBALS['public_settings']; }
+    public static function select_season_year($settings, $requested_year = '') {
+        if ($requested_year !== '' && isset($settings['seasons'][$requested_year])) return (string)$requested_year;
+        foreach ($settings['seasons'] as $year => $season) if ((string)($season['published'] ?? '0') === '1') return (string)$year;
+        foreach ($settings['seasons'] as $year => $season) return (string)$year;
+        return '';
+    }
 }
 class WPCF7_Submission {
     public static function get_instance() { return new self(); }
@@ -199,6 +205,15 @@ $settings['seasons']['2026']['published'] = '0';
 $settings['tariffs'] = array('groups'=>array(array('enabled'=>'1','cells'=>array($priceColumn=>array('value'=>'PRIVATE_LEGACY_RATE')))));
 verify(Parcs_HT_Tariff_Seasons::select_season_tariffs($settings, true)['tariffs']['groups'] === array(), 'No published season means no legacy price fallback at public render');
 verify(Parcs_HT_Tariff_Seasons::select_season_tariffs($settings)['tariffs'] === $settings['tariffs'], 'Raw unpublished tariffs remain intact for migrations and editor saves');
+$settings['general']['year'] = '2026';
+$settings['active_season_year'] = '2026';
+$before_withdrawal = $settings;
+$public_tariffs = Parcs_HT_Tariff_Seasons::select_season_tariffs($settings, true);
+verify($public_tariffs['general']['year'] === '' && $public_tariffs['active_season_year'] === '', 'No active tariff year metadata when every season is withdrawn');
+$calendar = Parcs_HT_Schedule::public_settings($settings);
+verify($calendar['seasons'] === array() && $calendar['activeSeasonYear'] === '', 'No fallback active calendar year in public JavaScript when every season is withdrawn');
+verify($settings === $before_withdrawal, 'Public projections do not mutate withdrawn season data');
+
 
 // 1.15.6 — Le titre des horaires reste configurable et les heures d’accès limité
 // continuent de provenir des champs de la règle, sans valeur horaire figée dans le rendu.
