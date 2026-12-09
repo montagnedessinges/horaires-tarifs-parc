@@ -5,6 +5,16 @@ $phase = getenv('HTP_EXPORT_PHASE');
 $scenario = getenv('HTP_EXPORT_SCENARIO') ?: 'mds';
 $directory = getenv('HTP_EXPORT_SNAPSHOTS') ?: '/tmp/htp-export-snapshots';
 function export_wp_expect($ok, $message) { if (!$ok) throw new RuntimeException($message); }
+// Compare the historical visual markup, excluding only the intended accessibility additions.
+function export_wp_visual_tariff_markup($html) {
+    $html = preg_replace_callback('~<article class="parcs-ht-tariff-ui__row[^"]*"[^>]*>.*?</article>~s', static function ($match) {
+        $row = preg_replace('~<span class="screen-reader-text parcs-ht-tariff-ui__sr-label">[^<]*</span>~', '', $match[0]);
+        return preg_replace('~(</(?:strong|small|span|del|b|a|div)>) (?=<)~', '$1', $row);
+    }, $html);
+    return preg_replace_callback('~<div class="parcs-ht-tariff-ui__column-row"[^>]*>.*?</div></div>~s', static function ($match) {
+        return str_replace('</span> ', '</span>', $match[0]);
+    }, $html);
+}
 function export_wp_call($method, $args) {
     $r = new ReflectionMethod('Parcs_HT_Shortcodes', $method);
     $r->setAccessible(true);
@@ -90,6 +100,6 @@ if ($phase === 'baseline') {
     file_put_contents($file, wp_json_encode($results));
 } else {
     $expected = json_decode(file_get_contents($file),true);
-    foreach ($results as $key=>$html) export_wp_expect(isset($expected[$key]) && $expected[$key] === $html, 'HTML changed outside export controls: '.$scenario.' '.$key);
+    foreach ($results as $key=>$html) export_wp_expect(isset($expected[$key]) && export_wp_visual_tariff_markup($expected[$key]) === export_wp_visual_tariff_markup($html), 'HTML changed outside export controls and the tested tariff accessibility context: '.$scenario.' '.$key);
 }
 echo "PASS ".$phase." ".$scenario.": 15 shortcode renders, reflection calls, PDF builders, routes and data isolation\n";
