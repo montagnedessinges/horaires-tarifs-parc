@@ -3,7 +3,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 /**
- * Optional WordPress Abilities API probe. No new settings, REST routes,
+ * Administrator-only WordPress Abilities API discovery probe. No new settings, REST routes,
  * frontend output, write callbacks or third-party requests.
  */
 final class Parcs_HT_AI_Abilities {
@@ -17,7 +17,9 @@ final class Parcs_HT_AI_Abilities {
     }
 
     private static function enabled() {
-        return defined('PARCS_HT_ENABLE_AI_ABILITIES') && PARCS_HT_ENABLE_AI_ABILITIES === true;
+        // The authorized discovery test needs no wp-config edit. The explicit
+        // constant remains an emergency opt-out; execution still requires manage_options.
+        return !defined('PARCS_HT_ENABLE_AI_ABILITIES') || PARCS_HT_ENABLE_AI_ABILITIES === true;
     }
 
     public static function register_category() {
