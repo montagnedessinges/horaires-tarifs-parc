@@ -336,11 +336,12 @@ final class Parcs_HT_Group_Quotes {
         return number_format((float)$value, 2, ',', ' ') . ' €';
     }
 
-    public static function complimentary_adults($children, $adults, $ratio = 10, $threshold = 5) {
+    public static function complimentary_adults($children, $adults, $ratio = 10, $threshold = 5, $first_min = 0) {
         $children = max(0, (int)$children);
         $adults = max(0, (int)$adults);
         $ratio = max(1, (int)$ratio);
         $threshold = max(1, min($ratio, (int)$threshold));
+        if ($children < max(0, (int)$first_min)) return 0;
         $base = (int)floor($children / $ratio);
         if (($children % $ratio) >= $threshold) $base++;
         return min($adults, $base);
@@ -352,6 +353,7 @@ final class Parcs_HT_Group_Quotes {
         if ($settings === null) $settings = self::raw_quote_settings();
         $defaults = array(
             'enabled'=>'0','minimum'=>20,'school'=>'1','disability'=>'0',
+            'preflight'=>'0','split_groups'=>'0','standard_value'=>'Groupe classique','first_free_min'=>0,'minimum_contact'=>'',
             'processing'=>'automatic','allow_request'=>'1',
             'blocked'=>array('fr'=>'Les tarifs groupes sont applicables à partir de {minimum} participants. Merci de modifier votre effectif ou de contacter notre équipe.','en'=>'Group rates apply from {minimum} participants. Please adjust your group size or contact our team.','de'=>'Gruppentarife gelten ab {minimum} Teilnehmenden. Bitte passen Sie die Gruppengröße an oder kontaktieren Sie uns.'),
             'manual'=>array('fr'=>'Les tarifs groupes sont applicables à partir de {minimum} participants. Vous pouvez toutefois transmettre votre demande à notre équipe pour une étude personnalisée.','en'=>'Group rates apply from {minimum} participants. You can still submit your request for individual review.','de'=>'Gruppentarife gelten ab {minimum} Teilnehmenden. Sie können Ihre Anfrage dennoch zur individuellen Prüfung senden.'),
@@ -359,8 +361,11 @@ final class Parcs_HT_Group_Quotes {
         );
         $saved = $settings['minimum_rules'][(string)$year] ?? array();
         $rule = array_replace_recursive($defaults, is_array($saved) ? $saved : array());
-        foreach (array('enabled','school','disability','allow_request') as $key) $rule[$key] = (string)$rule[$key] === '1' ? '1' : '0';
+        foreach (array('enabled','school','disability','allow_request','preflight','split_groups') as $key) $rule[$key] = (string)$rule[$key] === '1' ? '1' : '0';
         $rule['minimum'] = max(1,min(100000,(int)$rule['minimum']));
+        $rule['first_free_min'] = max(0,min(100000,(int)$rule['first_free_min']));
+        foreach (array('standard_value','minimum_contact') as $key) $rule[$key] = is_string($rule[$key]) ? trim($rule[$key]) : $defaults[$key];
+        if ($rule['standard_value'] === '') $rule['standard_value'] = $defaults['standard_value'];
         $rule['processing'] = $rule['processing'] === 'manual' ? 'manual' : 'automatic';
         foreach (array('blocked','manual','button') as $key) {
             if (!is_array($rule[$key])) $rule[$key] = $defaults[$key];
@@ -371,18 +376,32 @@ final class Parcs_HT_Group_Quotes {
         return $rule;
     }
 
+    private static function group_kind($type, $rule, $settings) {
+        if ($type === (string)$settings['disability_value']) return 'disability';
+        if ($type === (string)$settings['school_value']) return 'school';
+        if ($rule['split_groups'] === '1' && $type === $rule['standard_value']) return 'standard';
+        return '';
+    }
+
     private static function minimum_status($data, $year, $settings) {
         $rule = self::minimum_rule($year, $settings);
-        if ($rule['enabled'] !== '1') return '';
         $raw = $data[$settings['group_field']] ?? '';
         $type = is_array($raw) ? implode('', $raw) : (string)$raw;
-        if ($type === (string)$settings['school_value'] && $rule['school'] === '1') {
+        $kind = self::group_kind($type, $rule, $settings);
+        if (($rule['preflight'] === '1' || $rule['split_groups'] === '1') && $kind === '') return 'blocked';
+        if ($rule['preflight'] === '1') {
+            $fields = $kind === 'disability' ? array('nbrpersohandicape','nbraccompa') : array('nbrenfants','nbradultes');
+            foreach ($fields as $field) if (!isset($data[$field]) || !is_scalar($data[$field]) || !preg_match('/^\d{1,6}$/', trim((string)$data[$field]))) return 'blocked';
+            if (self::integer_value($data[$fields[0]]) + self::integer_value($data[$fields[1]]) < 1 || ($kind === 'disability' && self::integer_value($data[$fields[0]]) < 1)) return 'blocked';
+        }
+        if ($rule['enabled'] !== '1') return '';
+        if (in_array($kind, array('school','standard'), true) && $rule['school'] === '1') {
             $count = self::integer_value($data['nbrenfants'] ?? 0) + self::integer_value($data['nbradultes'] ?? 0);
-        } elseif ($type === (string)$settings['disability_value'] && $rule['disability'] === '1') {
+        } elseif ($kind === 'disability' && $rule['disability'] === '1') {
             $count = self::integer_value($data['nbrpersohandicape'] ?? 0) + self::integer_value($data['nbraccompa'] ?? 0);
         } else return '';
         if ($count >= $rule['minimum']) return '';
-        return $rule['processing'] === 'manual' && $rule['allow_request'] === '1' ? 'manual' : 'blocked';
+        return $rule['preflight'] !== '1' && $rule['processing'] === 'manual' && $rule['allow_request'] === '1' ? 'manual' : 'blocked';
     }
 
     public static function canonicalize_posted_data($data) {
@@ -411,10 +430,12 @@ final class Parcs_HT_Group_Quotes {
         $data['tarifaccompagnateur'] = self::euro($row['companion']);
         $type = is_array($data[$group_field]) ? implode('', $data[$group_field]) : (string)$data[$group_field];
 
-        if ($type === (string)$settings['school_value']) {
+        $rule = self::minimum_rule($year, $settings);
+        $kind = self::group_kind($type, $rule, $settings);
+        if (in_array($kind, array('school','standard'), true)) {
             $children = self::integer_value($data['nbrenfants'] ?? 0);
             $adults = self::integer_value($data['nbradultes'] ?? 0);
-            $free = self::complimentary_adults($children, $adults, (int)$row['free_adult_children'], (int)$row['free_adult_round_threshold']);
+            $free = $kind === 'standard' ? 0 : self::complimentary_adults($children, $adults, (int)$row['free_adult_children'], (int)$row['free_adult_round_threshold'], $rule['first_free_min']);
             $paying = max(0, $adults - $free);
             $children_total = $children * (float)$row['child'];
             $adults_total = $paying * (float)$row['adult'];
@@ -424,7 +445,7 @@ final class Parcs_HT_Group_Quotes {
             $data['nbrprixadultes'] = self::euro($adults_total);
             $data['totalprixscolaire'] = self::euro($children_total + $adults_total);
             $data['totalprixhandicape'] = '';
-        } elseif ($type === (string)$settings['disability_value']) {
+        } elseif ($kind === 'disability') {
             $people = self::integer_value($data['nbrpersohandicape'] ?? 0);
             $companions = self::integer_value($data['nbraccompa'] ?? 0);
             $data['nbradultgratuit'] = '0';
@@ -452,7 +473,7 @@ final class Parcs_HT_Group_Quotes {
         if (class_exists('Parcs_HT_Quote_Gate')) {
             $visit_date = is_scalar($data[$visit_field]) ? (string)$data[$visit_field] : '';
             $date_status = Parcs_HT_Quote_Gate::status_for_date($visit_date);
-            if (!empty($date_status['valid']) && array_key_exists('allowed', $date_status) && !$date_status['allowed']) {
+            if (empty($date_status['valid']) || (array_key_exists('allowed', $date_status) && !$date_status['allowed'])) {
                 foreach ((array)$tags as $tag) {
                     if (is_object($tag) && isset($tag->name) && (string)$tag->name === $visit_field) {
                         $result->invalidate($tag, Parcs_HT_Quote_Gate::blocked_message_for_request());
@@ -468,6 +489,7 @@ final class Parcs_HT_Group_Quotes {
                 $rule = self::minimum_rule($year, $settings);
                 $lang = function_exists('determine_locale') ? Parcs_HT_Schedule::language() : 'fr';
                 $message = str_replace('{minimum}', (string)$rule['minimum'], $rule['blocked'][$lang] ?? $rule['blocked']['fr']);
+                if ($rule['preflight'] === '1' && $rule['minimum_contact'] !== '') $message .= ' ' . $rule['minimum_contact'];
                 foreach ((array)$tags as $tag) {
                     if (is_object($tag) && isset($tag->name) && (string)$tag->name === $group_field) {
                         $result->invalidate($tag, $message);
