@@ -256,6 +256,17 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                 <input type="hidden" name="action" value="parcs_ht_save_quote_gate_1177"><input type="hidden" name="year" value="<?php echo esc_attr($year); ?>">
                 <?php wp_nonce_field('parcs_ht_save_quote_gate_1177'); ?>
+                <p><label><input type="checkbox" name="preflight" value="1" id="htp-preflight-enabled" <?php checked($rule['preflight'],'1'); ?>> Choisir le type de groupe et les effectifs avant d’afficher le formulaire</label></p>
+                <p><label><input type="checkbox" name="split_groups" value="1" id="htp-split-enabled" <?php checked($rule['split_groups'],'1'); ?>> Distinguer les scolaires / extrascolaires des groupes classiques (sans gratuités accompagnateurs)</label></p>
+                <div id="htp-split-details" <?php echo $rule['split_groups']==='1' ? '' : 'hidden'; ?>>
+                    <p><label>Valeur CF7 du groupe classique <input type="text" name="standard_value" value="<?php echo esc_attr($rule['standard_value']); ?>"></label></p>
+                    <p class="description">Ajouter cette valeur au champ type de groupe dans chaque formulaire CF7 concerné, avec les mêmes champs enfants/adultes et les mêmes règles conditionnelles que le groupe scolaire. Les deux valeurs doivent être distinctes.</p>
+                </div>
+                <p><label>Minimum d’enfants pour la première gratuité <input type="number" min="0" max="100000" name="first_free_min" value="<?php echo esc_attr($rule['first_free_min']); ?>"></label> <span class="description">0 conserve le calcul historique. 10 impose dix enfants avant toute gratuité. Ratio et arrondi : liaison des tarifs.</span></p>
+                <div id="htp-preflight-details" <?php echo $rule['preflight']==='1' ? '' : 'hidden'; ?>>
+                    <p><label>Adresse e-mail de contact sous le minimum <input type="email" name="minimum_contact" value="<?php echo esc_attr($rule['minimum_contact']); ?>"></label></p>
+                    <p class="description">Lorsque le contrôle préalable est activé, le formulaire reste masqué sous le seuil et la demande doit passer par e-mail. Aucune modification automatique des formulaires CF7.</p>
+                </div>
                 <p><label><input type="checkbox" name="enabled" value="1" <?php checked((string)($gate['enabled'] ?? '1'), '1'); ?>> Choisir la date avant d’afficher le formulaire complet</label></p>
                 <div class="htp-1177-closed-policy" data-htp-closed-quote-policy>
                     <h3>Accueil des groupes lorsque le parc est fermé</h3>
@@ -346,7 +357,7 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
                 <p><label><input type="checkbox" name="enabled" value="1" id="htp-minimum-enabled" <?php checked($rule['enabled'],'1'); ?>> Activer un effectif minimum</label></p>
                 <div id="htp-minimum-details" <?php echo $rule['enabled']==='1' ? '' : 'hidden'; ?>>
                     <p><label>Nombre minimum de participants <input type="number" min="1" max="100000" name="minimum" value="<?php echo esc_attr($rule['minimum']); ?>"></label></p>
-                    <p><label><input type="checkbox" name="school" value="1" <?php checked($rule['school'],'1'); ?>> Groupe standard (écoles, associations ou particuliers selon le formulaire CF7)</label></p>
+                    <p><label><input type="checkbox" name="school" value="1" <?php checked($rule['school'],'1'); ?>> Groupes scolaires et classiques (ou groupe standard unique si la distinction est désactivée)</label></p>
                     <p><label><input type="checkbox" name="disability" value="1" <?php checked($rule['disability'],'1'); ?>> Groupes en situation de handicap</label></p>
                     <p id="htp-minimum-manual" <?php echo $rule['processing']==='manual' ? '' : 'hidden'; ?>><label><input type="checkbox" name="allow_request" value="1" <?php checked($rule['allow_request'],'1'); ?>> Autoriser une demande sans montant sous le minimum</label></p>
                     <p class="description">Sinon, l’envoi est bloqué sous le seuil. Tous les participants, accompagnateurs compris, sont comptés. Les messages peuvent utiliser la variable {minimum}.</p>
@@ -358,7 +369,7 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
                 <?php submit_button('Enregistrer les conditions d’effectif'); ?>
             </form>
             <script>
-            (function(){var e=document.getElementById('htp-minimum-enabled'),p=document.getElementById('htp-minimum-processing'),d=document.getElementById('htp-minimum-details'),m=document.getElementById('htp-minimum-manual'),b=document.getElementById('htp-minimum-button-labels');function sync(){d.hidden=!e.checked;m.hidden=p.value!=='manual';b.hidden=p.value!=='manual';}e.addEventListener('change',sync);p.addEventListener('change',sync);sync();}());
+            (function(){var e=document.getElementById('htp-minimum-enabled'),p=document.getElementById('htp-minimum-processing'),d=document.getElementById('htp-minimum-details'),m=document.getElementById('htp-minimum-manual'),b=document.getElementById('htp-minimum-button-labels');var pf=document.getElementById('htp-preflight-enabled'),sp=document.getElementById('htp-split-enabled');function sync(){d.hidden=!e.checked;m.hidden=p.value!=='manual'||pf.checked;b.hidden=p.value!=='manual';document.getElementById('htp-preflight-details').hidden=!pf.checked;document.getElementById('htp-split-details').hidden=!sp.checked;}e.addEventListener('change',sync);p.addEventListener('change',sync);pf.addEventListener('change',sync);sp.addEventListener('change',sync);sync();}());
             </script>
         </section>
         <?php
@@ -372,8 +383,15 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
         if ($year === '' || !isset($all['seasons'][$year])) wp_die('Année invalide.');
         $rule = Parcs_HT_Group_Quotes::minimum_rule($year);
         $rule['processing'] = sanitize_key(wp_unslash($_POST['processing'] ?? '')) === 'manual' ? 'manual' : 'automatic';
-        foreach (array('enabled','school','disability','allow_request') as $key) $rule[$key] = isset($_POST[$key]) && sanitize_text_field(wp_unslash($_POST[$key])) === '1' ? '1' : '0';
+        foreach (array('enabled','school','disability','allow_request','preflight','split_groups') as $key) $rule[$key] = isset($_POST[$key]) && sanitize_text_field(wp_unslash($_POST[$key])) === '1' ? '1' : '0';
         $rule['minimum'] = max(1,min(100000,absint(wp_unslash($_POST['minimum'] ?? '20'))));
+        $rule['first_free_min'] = min(100000,absint(wp_unslash($_POST['first_free_min'] ?? '0')));
+        $rule['standard_value'] = sanitize_text_field(wp_unslash($_POST['standard_value'] ?? 'Groupe classique'));
+        $rule['minimum_contact'] = sanitize_email(wp_unslash($_POST['minimum_contact'] ?? ''));
+        $current = Parcs_HT_Group_Quotes::settings(false);
+        if ($rule['split_groups'] === '1' && ($rule['standard_value'] === '' || in_array($rule['standard_value'], array($current['school_value'], $current['disability_value']), true))) wp_die('La valeur CF7 du groupe classique doit être distincte.');
+        if ($rule['preflight'] === '1' && $rule['enabled'] === '1' && $rule['minimum_contact'] === '') wp_die('Renseignez une adresse e-mail de contact valide pour les groupes sous le minimum.');
+        if ($rule['preflight'] === '1') $rule['allow_request'] = '0';
         foreach (array('blocked','manual','button') as $key) foreach (array('fr','en','de') as $lang) {
             $rule[$key][$lang] = sanitize_textarea_field(wp_unslash($_POST[$key][$lang] ?? $rule[$key][$lang]));
         }
