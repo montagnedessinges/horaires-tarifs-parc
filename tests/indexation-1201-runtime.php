@@ -59,9 +59,7 @@ final class Parcs_HT_Public_Visibility {
     public static function scheduled_state($year) { return (string)$year === '2026' ? 'on' : 'off'; }
 }
 
-final class Parcs_HT_Schedule {
-    public static function language() { return 'fr'; }
-}
+require_once $root . '/includes/class-parcs-ht-schedule.php';
 
 require_once $root . '/includes/class-parcs-ht-calendar-semantic.php';
 
