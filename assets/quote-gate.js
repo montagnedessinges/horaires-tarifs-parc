@@ -33,6 +33,86 @@
         var $input = $('<input class="parcs-ht-quote-access-date" type="date">');
         var $status = $('<div class="parcs-ht-quote-gate-message" role="status" aria-live="polite"></div>');
         $gate.append($input, $status);
+        var quoteConfig = window.ParcsHTGroupQuotes || {};
+        var groupField = String(config.groupField || 'groupedevis');
+        var $cf7Group = $form.find(fieldSelector(groupField)).first();
+        var terms = lang === 'en' ? {type:'Group type', school:'School / extracurricular group', standard:'Other organised group', disability:'Group with disabilities', children:'Children', adults:'Adults', people:'People with disabilities', companions:'Accompanying adults', choose:'Select group type', invalid:'Please enter valid participant numbers.', setup:'The group form is temporarily unavailable. Please contact the park.', under:'Group rates apply from {minimum} participants. For a smaller group, please email us.'} : lang === 'de' ? {type:'Gruppentyp', school:'Schulgruppe / außerschulische Gruppe', standard:'Andere organisierte Gruppe', disability:'Gruppe mit Behinderungen', children:'Kinder', adults:'Erwachsene', people:'Menschen mit Behinderungen', companions:'Begleitpersonen', choose:'Gruppentyp auswählen', invalid:'Bitte geben Sie gültige Teilnehmerzahlen ein.', setup:'Das Gruppenformular ist vorübergehend nicht verfügbar. Bitte kontaktieren Sie den Park.', under:'Gruppentarife gelten ab {minimum} Teilnehmenden. Kleinere Gruppen kontaktieren uns bitte per E-Mail.'} : {type:'Type de groupe', school:'Groupe scolaire / extrascolaire', standard:'Groupe classique', disability:'Groupe en situation de handicap', children:'Nombre d’enfants', adults:'Nombre d’adultes', people:'Personnes en situation de handicap', companions:'Nombre d’accompagnateurs', choose:'Sélectionnez votre type de groupe', invalid:'Veuillez renseigner des effectifs valides.', setup:'Le formulaire groupes est temporairement indisponible. Merci de contacter le parc.', under:'Les tarifs groupes sont applicables à partir de {minimum} participants. Pour un groupe de moins de {minimum} personnes, merci de nous contacter par e-mail.'};
+        var $extra = $('<div class="parcs-ht-quote-preflight"></div>').hide();
+        var $kind = $('<select class="parcs-ht-quote-preflight-type"></select>').attr('aria-label', terms.type);
+        var $first = $('<input type="number" min="0" max="999999" step="1" class="parcs-ht-quote-preflight-first">');
+        var $second = $('<input type="number" min="0" max="999999" step="1" class="parcs-ht-quote-preflight-second">');
+        var $firstLabel = $('<span>').text(terms.children), $secondLabel = $('<span>').text(terms.adults);
+        var $counts = $('<div class="parcs-ht-quote-preflight-counts"></div>').append($('<label>').append($firstLabel,$first),$('<label>').append($secondLabel,$second)).hide();
+        $extra.append($('<label>').append($('<span>').text(terms.type),$kind),$counts);
+        $status.before($extra);
+        var activeRule = null, activeDate = '', activeData = null;
+        function groupFields(kind) {
+            return kind === 'disability' ? ['nbrpersohandicape','nbraccompa'] : ['nbrenfants','nbradultes'];
+        }
+        function cf7Value(kind) {
+            return kind === 'disability' ? String(quoteConfig.disabilityValue || '') : kind === 'standard' ? String(activeRule.standard_value || '') : String(quoteConfig.schoolValue || '');
+        }
+        function ruleFor(date) {
+            var year = String(date).slice(0,4);
+            var row = quoteConfig.seasons && quoteConfig.seasons[year];
+            return row && row.minimumRule && row.minimumRule.preflight === '1' ? row.minimumRule : null;
+        }
+        function preflightMessage(value, contact, kind) { closeForm(); message(value, contact, kind); }
+        function evaluatePreflight() {
+            if (!activeRule || !activeData) return;
+            var kind = String($kind.val() || '');
+            $counts.toggle(!!kind);
+            $firstLabel.text(kind === 'disability' ? terms.people : terms.children);
+            $secondLabel.text(kind === 'disability' ? terms.companions : terms.adults);
+            if (!kind) { preflightMessage('', '', ''); return; }
+            var fields = groupFields(kind), first = String($first.val() || '').trim(), second = String($second.val() || '').trim();
+            if (!/^\d{1,6}$/.test(first) || !/^\d{1,6}$/.test(second) || Number(first)+Number(second)<1 || (kind==='disability' && Number(first)<1)) {
+                preflightMessage(terms.invalid, '', 'minimum'); return;
+            }
+            var limited = activeRule.enabled === '1' && (kind === 'disability' ? activeRule.disability === '1' : activeRule.school === '1');
+            if (limited && Number(first)+Number(second)<Number(activeRule.minimum)) {
+                var messages = activeRule.blocked || {};
+                var blocked = String(messages[lang] || messages.fr || terms.under);
+                // The old default does not instruct users to email; always add the explicit email instruction.
+                var emailInstruction = terms.under.replace(/\{minimum\}/g,String(activeRule.minimum));
+                if (!blocked || blocked.indexOf('{minimum}') !== -1) blocked = blocked.replace(/\{minimum\}/g,String(activeRule.minimum));
+                preflightMessage(blocked === emailInstruction ? blocked : blocked + ' ' + emailInstruction, activeRule.minimum_contact, 'minimum'); return;
+            }
+            var value = cf7Value(kind);
+            var $a = $form.find(fieldSelector(fields[0])).first(), $b = $form.find(fieldSelector(fields[1])).first();
+            var hasValue = $cf7Group.is('select') && $cf7Group.find('option').toArray().some(function(option){return option.value === value;});
+            if (!hasValue || !$a.length || !$b.length) { preflightMessage(terms.setup, activeRule.minimum_contact, 'error'); return; }
+            syncing = true;
+            $cf7Date.val(activeDate).trigger('change');
+            $cf7Group.val(value).trigger('change');
+            $a.val(first).trigger('input').trigger('change');
+            $b.val(second).trigger('input').trigger('change');
+            syncing = false;
+            openForm(activeDate, activeData);
+        }
+        function showPreflight(date, data, rule) {
+            var changed = activeRule !== rule;
+            activeRule = rule; activeDate = date; activeData = data;
+            if (changed) {
+                $kind.empty().append($('<option>').val('').text(terms.choose));
+                $kind.append($('<option>').val('school').text(rule.split_groups==='1'?terms.school:(lang==='fr'?'Groupe':lang==='de'?'Gruppe':'Group')));
+                if (rule.split_groups==='1') $kind.append($('<option>').val('standard').text(terms.standard));
+                $kind.append($('<option>').val('disability').text(terms.disability));
+                $first.val(''); $second.val('');
+            }
+            $extra.show(); evaluatePreflight();
+        }
+        $kind.on('change', function(){ $first.val(''); $second.val(''); evaluatePreflight(); });
+        $first.add($second).on('input change',evaluatePreflight);
+        $form.on('input change', fieldSelector(groupField)+', [name="nbrenfants"], [name="nbradultes"], [name="nbrpersohandicape"], [name="nbraccompa"]', function(){
+            if (syncing || !activeRule || !activeData) return;
+            var value=String($cf7Group.val()||''), kind=value===cf7Value('disability')?'disability':value===cf7Value('school')?'school':activeRule.split_groups==='1'&&value===cf7Value('standard')?'standard':'';
+            $kind.val(kind);
+            var fields=groupFields(kind);
+            $first.val($form.find(fieldSelector(fields[0])).first().val()||'');
+            $second.val($form.find(fieldSelector(fields[1])).first().val()||'');
+            evaluatePreflight();
+        });
         $formBox.before($gate);
         var syncing = false;
         var requestId = 0, pendingRequest = null;
@@ -57,6 +137,8 @@
             if (pendingRequest && typeof pendingRequest.abort === 'function') pendingRequest.abort();
             pendingRequest = null;
             date = String(date || '');
+            activeData = null;
+            $extra.hide();
             syncDate(date);
             if (!/^20\d{2}-\d{2}-\d{2}$/.test(date)) { closeForm(); message('', '', ''); return; }
             closeForm();
@@ -74,7 +156,9 @@
                         message(config.unavailableEnabled ? config.unavailableMessage : '', config.unavailableContact, 'unavailable');
                         return;
                     }
-                    openForm(date, data);
+                    var rule = ruleFor(date);
+                    if (rule) showPreflight(date, data, rule);
+                    else { activeRule = null; activeData = null; $extra.hide(); openForm(date, data); }
                 })
                 .fail(function () {
                     if (currentRequest !== requestId) return;
@@ -89,6 +173,7 @@
             $input.val(date);
             check(date);
         });
+        $form[0].addEventListener('reset', function(){ if (!activeRule) return; window.setTimeout(function(){ $kind.val(''); $first.val(''); $second.val(''); $input.val(''); check(''); },0); });
         if ($cf7Date.val()) $input.val($cf7Date.val());
         check($input.val());
     }
