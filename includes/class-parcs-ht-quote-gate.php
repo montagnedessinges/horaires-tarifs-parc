@@ -206,6 +206,15 @@ final class Parcs_HT_Quote_Gate {
 
         $year = substr($date, 0, 4);
         $tariffs = self::tariff_available($year);
+        if (class_exists('Parcs_HT_Public_Visibility')) {
+            // The public AJAX response must not reveal opening dates of a withdrawn
+            // season, or of a private calendar without an available group quote.
+            if (Parcs_HT_Public_Visibility::scheduled_state($year) === 'off'
+                || (!$tariffs && !in_array($year, Parcs_HT_Public_Visibility::calendar_years(), true)
+                    && !in_array($year, Parcs_HT_Public_Visibility::group_schedule_years(), true))) {
+                return array('valid'=>true, 'tariffs'=>false, 'closed'=>true, 'allowed'=>false, 'year'=>$year);
+            }
+        }
         $closed = true;
         $all = get_option(Parcs_HT_Defaults::OPTION, array());
 
