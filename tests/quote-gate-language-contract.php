@@ -10,6 +10,14 @@ $js = file_get_contents($root . '/assets/admin-groups.js');
 $languages = file_get_contents($root . '/includes/class-parcs-ht-quote-languages.php');
 $quote_save = file_get_contents($root . '/includes/class-parcs-ht-quote-page-save.php');
 
+release_contract_require_all($gate_js, array(
+    'function ensureCanonicalOption(kind)',
+    'Group with people with disabilities',
+    'Group with disabilities',
+    'option.value = value',
+    'var hasValue = ensureCanonicalOption(kind)',
+), 'Translated CF7 category values');
+
 release_contract_require_all($gate, array(
     'closed_message_fr', 'closed_message_en', 'closed_message_de',
     'unavailable_message_fr', 'unavailable_message_en', 'unavailable_message_de',
