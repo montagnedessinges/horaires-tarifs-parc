@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.14
+Stable tag: 1.21.15
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,10 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.15 =
+* Horaires publics effectifs : les exceptions remplacent les horaires habituels aux dates concernées dans le calendrier textuel et les données Schema.org. Les périodes superposées suivent la règle journalière existante ; les exceptions hors saison ne sont plus projetées.
+* Retrait du prototype de lecture MCP / Abilities, sans modifier Jetpack ni les fonctions IA & Google.
 
 = 1.21.14 =
 * Calendrier de l’Avent : liens partenaires Facebook, Instagram et site web présentés en boutons distincts, accessibles et adaptatifs ; uniquement les destinations renseignées. Aucun changement de données.
