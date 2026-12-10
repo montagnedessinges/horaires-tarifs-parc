@@ -165,6 +165,28 @@ Parcs_HT_Group_Quotes::validate_quote($validation, array((object)array('name'=>'
 verify(isset($validation->invalid['groupedevis']), 'Manual mode can also block submission');
 $GLOBALS['options'][Parcs_HT_Group_Quotes::OPTION] = $originalQuotes;
 
+// Optional 2027-style eligibility: preserve older seasons / installations, no complimentary adults for other organised groups.
+verify(Parcs_HT_Group_Quotes::complimentary_adults(7, 3) === 1, 'Legacy rounding is unchanged');
+verify(Parcs_HT_Group_Quotes::complimentary_adults(7, 3, 10, 5, 10) === 0, 'First free adult requires ten children');
+verify(Parcs_HT_Group_Quotes::complimentary_adults(10, 3, 10, 5, 10) === 1, 'First free adult at ten');
+verify(Parcs_HT_Group_Quotes::complimentary_adults(17, 3, 10, 5, 10) === 2, 'Subsequent rounding preserved');
+verify(Parcs_HT_Group_Quotes::complimentary_adults(17, 1, 10, 5, 10) === 1, 'Free adults cannot exceed adults present');
+$GLOBALS['options'][Parcs_HT_Group_Quotes::OPTION]['minimum_rules']['2026'] = array('enabled'=>'1','minimum'=>20,'school'=>'1','disability'=>'0','processing'=>'manual','allow_request'=>'1','preflight'=>'1','split_groups'=>'1','standard_value'=>'Groupe classique','first_free_min'=>10,'minimum_contact'=>'test@example.org');
+$classical = array_merge($exact, array('groupedevis'=>'Groupe classique'));
+$standardCalc = Parcs_HT_Group_Quotes::canonicalize_posted_data($classical);
+verify($standardCalc['nbradultgratuit'] === '0' && $standardCalc['nbradultpayant'] === '3', 'Classic groups never receive child-based free adults');
+$shortClassic = array_merge($classical, array('nbrenfants'=>'16'));
+foreach (array($small, $shortClassic, array_merge($exact,array('groupedevis'=>'Invalid')), array_merge($exact,array('nbradultes'=>'-1'))) as $invalid) {
+    $GLOBALS['submission'] = $invalid;
+    $validation = new Quote_Validation_Result();
+    Parcs_HT_Group_Quotes::validate_quote($validation, array((object)array('name'=>'groupedevis'),(object)array('name'=>'visite')));
+    verify(isset($validation->invalid['groupedevis']), 'Preflight rejects invalid group or counts even in manual mode');
+}
+verify(Parcs_HT_Group_Quotes::canonicalize_posted_data($exact)['nbradultgratuit'] === '2', 'Eligible school group gets rounded gratuities');
+verify(Parcs_HT_Group_Quotes::canonicalize_posted_data($disabled)['totalprixhandicape'] !== '', 'Disability group exempt from minimum');
+verify(Parcs_HT_Group_Quotes::minimum_rule('2027')['preflight'] === '0', 'New options do not leak across years');
+$GLOBALS['options'][Parcs_HT_Group_Quotes::OPTION] = $originalQuotes;
+
 $GLOBALS['options'][Parcs_HT_Defaults::OPTION]['seasons']['2026']['tariffs']['groups'][0]['cells'][$priceColumn]['value'] = '9 €';
 verify(Parcs_HT_Group_Quotes::canonicalize_posted_data($input)['totalprixscolaire'] === '129,00 €', 'Changing the shared group tariff changes the quote calculation without changing its ID');
 $GLOBALS['options'][Parcs_HT_Defaults::OPTION]['seasons']['2026']['tariffs']['groups'] = array();
