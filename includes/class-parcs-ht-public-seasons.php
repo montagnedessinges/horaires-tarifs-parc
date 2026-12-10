@@ -137,12 +137,12 @@ final class Parcs_HT_Public_Seasons {
 
     private static function years_for_kind($kind) {
         if (class_exists('Parcs_HT_Public_Visibility')) {
-            if ($kind === 'groups') return Parcs_HT_Public_Visibility::group_tariff_years();
-            if ($kind === 'tariffs') return Parcs_HT_Public_Visibility::tariff_years();
-            return Parcs_HT_Public_Visibility::order_years(array_merge(
-                Parcs_HT_Public_Visibility::calendar_years(),
-                Parcs_HT_Public_Visibility::tariff_years()
-            ));
+            if ($kind === 'groups') $years = Parcs_HT_Public_Visibility::group_tariff_years();
+            elseif ($kind === 'tariffs') $years = Parcs_HT_Public_Visibility::tariff_years();
+            else $years = Parcs_HT_Public_Visibility::calendar_years();
+            // The combined page's outer tabs are calendar tabs; tariff tabs are independent.
+            sort($years, SORT_NUMERIC);
+            return $years;
         }
         return self::visible_years($kind === 'groups');
     }
@@ -237,7 +237,8 @@ final class Parcs_HT_Public_Seasons {
         if (!isset($_POST['action']) || sanitize_key(wp_unslash($_POST['action'])) !== 'parcs_ht_save') return $new_value;
         $year = isset($_POST['season_year']) ? sanitize_text_field(wp_unslash($_POST['season_year'])) : '';
         if (!preg_match('/^20\d{2}$/', $year) || !isset($new_value['seasons'][$year])) return $new_value;
-        $raw = isset($_POST['settings']['general']['public_display_until']) ? sanitize_text_field(wp_unslash($_POST['settings']['general']['public_display_until'])) : '';
+        if (!isset($_POST['settings']['general']['public_display_until'])) return $new_value;
+        $raw = sanitize_text_field(wp_unslash($_POST['settings']['general']['public_display_until']));
         $date = self::clean_date($raw);
         $new_value['seasons'][$year]['public_display_until'] = $date;
         if (isset($new_value['general']) && is_array($new_value['general'])) $new_value['general']['public_display_until'] = $date;
