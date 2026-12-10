@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Gestion du parc
  * Description: Gestion centralisée des horaires, calendriers, tarifs, événements, devis et outils du parc.
- * Version: 1.21.17
+ * Version: 1.21.18
  * Update URI: https://github.com/montagnedessinges/horaires-tarifs-parc
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -12,7 +12,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('PARCS_HT_VERSION', '1.21.17');
+define('PARCS_HT_VERSION', '1.21.18');
 define('PARCS_HT_FILE', __FILE__);
 define('PARCS_HT_DIR', plugin_dir_path(__FILE__));
 define('PARCS_HT_URL', plugin_dir_url(__FILE__));
@@ -78,6 +78,8 @@ Parcs_HT_Stability_11511::init();
 register_activation_hook(__FILE__, array('Parcs_HT_Defaults', 'activate'));
 register_deactivation_hook(__FILE__, static function () {
     wp_clear_scheduled_hook('parcs_ht_gbp_daily_sync');
+    wp_clear_scheduled_hook(Parcs_HT_Public_Visibility::TRANSITION_HOOK);
+    wp_clear_scheduled_hook('parcs_ht_pregenerate_exports');
     require_once PARCS_HT_DIR . 'includes/class-parcs-ht-health.php';
     Parcs_HT_Health::deactivate();
 });
@@ -87,14 +89,12 @@ add_action('updated_option', static function ($option, $old_value, $value) {
     if ($option === Parcs_HT_Defaults::OPTION && is_array($value)) {
         Parcs_HT_Defaults::refresh_popup_flag($value);
         update_option('parcs_ht_export_revision', (int)get_option('parcs_ht_export_revision', 0) + 1, false);
-        if (!wp_next_scheduled('parcs_ht_pregenerate_exports')) wp_schedule_single_event(time() + 10, 'parcs_ht_pregenerate_exports');
     }
 }, 10, 3);
 add_action('added_option', static function ($option, $value) {
     if ($option === Parcs_HT_Defaults::OPTION && is_array($value)) {
         Parcs_HT_Defaults::refresh_popup_flag($value);
         update_option('parcs_ht_export_revision', 1, false);
-        if (!wp_next_scheduled('parcs_ht_pregenerate_exports')) wp_schedule_single_event(time() + 10, 'parcs_ht_pregenerate_exports');
     }
 }, 10, 2);
 
