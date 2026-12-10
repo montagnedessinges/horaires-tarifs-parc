@@ -256,17 +256,6 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                 <input type="hidden" name="action" value="parcs_ht_save_quote_gate_1177"><input type="hidden" name="year" value="<?php echo esc_attr($year); ?>">
                 <?php wp_nonce_field('parcs_ht_save_quote_gate_1177'); ?>
-                <p><label><input type="checkbox" name="preflight" value="1" id="htp-preflight-enabled" <?php checked($rule['preflight'],'1'); ?>> Choisir le type de groupe et les effectifs avant d’afficher le formulaire</label></p>
-                <p><label><input type="checkbox" name="split_groups" value="1" id="htp-split-enabled" <?php checked($rule['split_groups'],'1'); ?>> Distinguer les scolaires / extrascolaires des groupes classiques (sans gratuités accompagnateurs)</label></p>
-                <div id="htp-split-details" <?php echo $rule['split_groups']==='1' ? '' : 'hidden'; ?>>
-                    <p><label>Valeur CF7 du groupe classique <input type="text" name="standard_value" value="<?php echo esc_attr($rule['standard_value']); ?>"></label></p>
-                    <p class="description">Ajouter cette valeur au champ type de groupe dans chaque formulaire CF7 concerné, avec les mêmes champs enfants/adultes et les mêmes règles conditionnelles que le groupe scolaire. Les deux valeurs doivent être distinctes.</p>
-                </div>
-                <p><label>Minimum d’enfants pour la première gratuité <input type="number" min="0" max="100000" name="first_free_min" value="<?php echo esc_attr($rule['first_free_min']); ?>"></label> <span class="description">0 conserve le calcul historique. 10 impose dix enfants avant toute gratuité. Ratio et arrondi : liaison des tarifs.</span></p>
-                <div id="htp-preflight-details" <?php echo $rule['preflight']==='1' ? '' : 'hidden'; ?>>
-                    <p><label>Adresse e-mail de contact sous le minimum <input type="email" name="minimum_contact" value="<?php echo esc_attr($rule['minimum_contact']); ?>"></label></p>
-                    <p class="description">Lorsque le contrôle préalable est activé, le formulaire reste masqué sous le seuil et la demande doit passer par e-mail. Aucune modification automatique des formulaires CF7.</p>
-                </div>
                 <p><label><input type="checkbox" name="enabled" value="1" <?php checked((string)($gate['enabled'] ?? '1'), '1'); ?>> Choisir la date avant d’afficher le formulaire complet</label></p>
                 <div class="htp-1177-closed-policy" data-htp-closed-quote-policy>
                     <h3>Accueil des groupes lorsque le parc est fermé</h3>
@@ -353,6 +342,17 @@ final class Parcs_HT_Admin_Group_Quotes_1177 {
                     <?php foreach (array('fr','en','de') as $lang) : ?>
                         <p><label>Bouton de demande manuelle <?php echo esc_html(strtoupper($lang)); ?><br><input type="text" class="regular-text" name="button[<?php echo esc_attr($lang); ?>]" value="<?php echo esc_attr($rule['button'][$lang]); ?>"></label></p>
                     <?php endforeach; ?>
+                </div>
+                <p><label><input type="checkbox" name="preflight" value="1" id="htp-preflight-enabled" <?php checked($rule['preflight'],'1'); ?>> Choisir le type de groupe et les effectifs avant d’afficher le formulaire</label></p>
+                <p><label><input type="checkbox" name="split_groups" value="1" id="htp-split-enabled" <?php checked($rule['split_groups'],'1'); ?>> Distinguer les scolaires / extrascolaires des groupes classiques (sans gratuités accompagnateurs)</label></p>
+                <div id="htp-split-details" <?php echo $rule['split_groups']==='1' ? '' : 'hidden'; ?>>
+                    <p><label>Valeur CF7 du groupe classique <input type="text" name="standard_value" value="<?php echo esc_attr($rule['standard_value']); ?>"></label></p>
+                    <p class="description">Ajouter cette valeur au champ type de groupe dans chaque formulaire CF7 concerné, avec les mêmes champs enfants/adultes et les mêmes règles conditionnelles que le groupe scolaire. Les deux valeurs doivent être distinctes.</p>
+                </div>
+                <p><label>Minimum d’enfants pour la première gratuité <input type="number" min="0" max="100000" name="first_free_min" value="<?php echo esc_attr($rule['first_free_min']); ?>"></label> <span class="description">0 conserve le calcul historique. 10 impose dix enfants avant toute gratuité. Ratio et arrondi : liaison des tarifs.</span></p>
+                <div id="htp-preflight-details" <?php echo $rule['preflight']==='1' ? '' : 'hidden'; ?>>
+                    <p><label>Adresse e-mail de contact sous le minimum <input type="email" name="minimum_contact" value="<?php echo esc_attr($rule['minimum_contact']); ?>"></label></p>
+                    <p class="description">Lorsque le contrôle préalable est activé, le formulaire reste masqué sous le seuil et la demande doit passer par e-mail. Aucune modification automatique des formulaires CF7.</p>
                 </div>
                 <p><label><input type="checkbox" name="enabled" value="1" id="htp-minimum-enabled" <?php checked($rule['enabled'],'1'); ?>> Activer un effectif minimum</label></p>
                 <div id="htp-minimum-details" <?php echo $rule['enabled']==='1' ? '' : 'hidden'; ?>>
