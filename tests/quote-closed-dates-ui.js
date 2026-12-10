@@ -86,6 +86,49 @@ async function testMinimum() {
     w.close();
 }
 
+async function testPreflight() {
+    const dom = new JSDOM('<section class="parcs-ht-quote" data-htp-lang="fr"><div class="parcs-ht-quote-form-wrap"><div class="parcs-ht-quote-form"><div class="wpcf7"><form><input type="date" name="visite"><select name="groupedevis"><option value="Groupe">Groupe</option><option value="Groupe classique">Groupe classique</option><option value="Handicap">Handicap</option></select><input name="nbrenfants" class="nbrenfants"><input name="nbradultes" class="nbradultes"><input class="nbradultgratuit"><input class="nbradultpayant"><input class="nbrprixenfants"><input class="nbrprixadultes"><input class="totalprixscolaire"><input name="nbrpersohandicape" class="nbrpersohandicape"><input name="nbraccompa" class="nbraccompa"><input class="totalprixhandicape"><button type="submit">Envoyer</button></form></div></div></div></section>',{runScripts:'outside-only'});
+    const w=dom.window,$=jquery(w);w.jQuery=$;
+    const rule={enabled:'1',minimum:20,school:'1',disability:'0',processing:'manual',allow_request:'0',preflight:'1',split_groups:'1',standard_value:'Groupe classique',first_free_min:10,minimum_contact:'test@example.org',blocked:{fr:'Minimum {minimum}'},button:{fr:'Transmettre'}};
+    const row={published:'1',child:7,adult:9.5,disability:6.5,companion:6.5,free_adult_children:10,free_adult_round_threshold:5,minimumRule:rule};
+    w.ParcsHTGroupQuotes={visitField:'visite',groupField:'groupedevis',schoolValue:'Groupe',disabilityValue:'Handicap',seasons:{'2027':row,'2026':Object.assign({},row,{minimumRule:{enabled:'0'}})}};
+    w.ParcsHTQuoteGate={ajaxUrl:'/ajax',nonce:'test',visitField:'visite',groupField:'groupedevis',blockedMessage:'Date fermée',unavailableEnabled:true,unavailableMessage:'Tarifs indisponibles'};
+    $.post=function(url,payload){const d=$.Deferred();d.resolve({success:true,data:{allowed:payload.date!=='2027-12-01',closed:payload.date==='2027-12-01',tariffs:true}});return d.promise();};
+    w.eval(read('group-quotes.js'));w.eval(read('quote-gate.js'));await new Promise(resolve=>$(resolve));
+    const quote=$('.parcs-ht-quote'),date=$('.parcs-ht-quote-access-date'),kind=$('.parcs-ht-quote-preflight-type'),first=$('.parcs-ht-quote-preflight-first'),second=$('.parcs-ht-quote-preflight-second');
+    const selectDate=v=>date.val(v).trigger('change'),selectType=v=>kind.val(v).trigger('change'),counts=(a,b)=>{first.val(a).trigger('input');second.val(b).trigger('input');};
+    selectDate('2026-09-01');
+    assert(quote.hasClass('parcs-ht-gate-open'),'Old season still opens directly');
+    selectDate('2027-06-01');
+    assert(!quote.hasClass('parcs-ht-gate-open'),'Opt-in season requires type and counts');
+    selectType('school');counts('16','3');
+    assert(!quote.hasClass('parcs-ht-gate-open'),'19 people are blocked');
+    assert.equal($('.parcs-ht-quote-gate-message a').attr('href'),'mailto:test@example.org');
+    counts('17','3');
+    assert(quote.hasClass('parcs-ht-gate-open'));
+    assert.equal($('[name=visite]').val(),'2027-06-01');
+    assert.equal($('[name=groupedevis]').val(),'Groupe');
+    assert.equal($('[name=nbrenfants]').val(),'17');
+    assert.equal($('[name=nbradultes]').val(),'3');
+    assert.equal($('.nbradultgratuit').val(),'2');
+    selectType('standard');counts('15','20');
+    assert(quote.hasClass('parcs-ht-gate-open'));
+    assert.equal($('[name=groupedevis]').val(),'Groupe classique');
+    assert.equal($('.nbradultgratuit').val(),'0');
+    assert.equal($('.totalprixscolaire').val(),'295,00 €');
+    $('[name=nbradultes]').val('3').trigger('input');
+    assert(!quote.hasClass('parcs-ht-gate-open'),'Changing CF7 counts cannot bypass gate');
+    selectType('disability');counts('5','2');
+    assert(quote.hasClass('parcs-ht-gate-open'));
+    assert.equal($('[name=nbrpersohandicape]').val(),'5');
+    assert.equal($('.totalprixhandicape').val(),'45,50 €');
+    selectDate('2027-12-01');
+    assert(!quote.hasClass('parcs-ht-gate-open'),'Date policy still wins');
+    selectDate('2026-09-01');
+    assert(quote.hasClass('parcs-ht-gate-open'),'Old season still uses date only after switching');
+    w.close();
+}
+
 async function testAdmin() {
     const dom = new JSDOM('<div data-htp-closed-quote-policy>' +
         '<label><input type="radio" name="allow_closed_group_quotes" value="1" checked>Oui</label>' +
@@ -146,6 +189,6 @@ function testAdminSparseIndices() {
     w.close();
 }
 
-(async()=>{await testQuoteGate();await testMinimum();await testAdmin();testAdminSparseIndices();console.log('OK: sélection bloquée, autorisée, tarif indisponible et périodes administrables.');})()
+(async()=>{await testQuoteGate();await testMinimum();await testPreflight();await testAdmin();testAdminSparseIndices();console.log('OK: sélection bloquée, autorisée, tarif indisponible et périodes administrables.');})()
 .catch(error=>{console.error(error);process.exit(1)});
 
