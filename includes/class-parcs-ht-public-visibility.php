@@ -15,6 +15,7 @@ final class Parcs_HT_Public_Visibility {
 
     public static function init() {
         add_action('admin_init', array(__CLASS__, 'maintain_publication'));
+        add_action('init', array(__CLASS__, 'migrate_legacy_exports'), 20);
         add_action(self::TRANSITION_HOOK, array(__CLASS__, 'on_transition'));
         add_action('updated_option', array(__CLASS__, 'on_settings_updated'), 20, 3);
         add_action('added_option', array(__CLASS__, 'on_settings_added'), 20, 2);
@@ -99,10 +100,20 @@ final class Parcs_HT_Public_Visibility {
     public static function maintain_publication() {
         if (!current_user_can('manage_options')) return;
         self::schedule_transition(self::all_settings());
+    }
+
+    public static function migrate_legacy_exports() {
+        // Run after upgrade on the first uncached WordPress request, not only
+        // after an administrator opens the dashboard. Throttle failed retries.
         if (get_option(self::EXPORT_CACHE_MARKER, '') === '1') return;
-        if (class_exists('Parcs_HT_Shortcodes') && Parcs_HT_Shortcodes::remove_legacy_export_cache()) {
-            update_option(self::EXPORT_CACHE_MARKER, '1', false);
+        if (get_transient(self::EXPORT_CACHE_MARKER)) return;
+        set_transient(self::EXPORT_CACHE_MARKER, '1', 10 * MINUTE_IN_SECONDS);
+        if (!class_exists('Parcs_HT_Shortcodes')) require_once PARCS_HT_DIR . 'includes/class-parcs-ht-shortcodes.php';
+        if (Parcs_HT_Shortcodes::remove_legacy_export_cache()) {
+            update_option(self::EXPORT_CACHE_MARKER, '1', true);
+            delete_transient(self::EXPORT_CACHE_MARKER);
             self::purge_public_cache();
+            self::schedule_transition(self::all_settings());
         }
     }
 
