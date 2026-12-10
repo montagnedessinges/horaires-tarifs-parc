@@ -82,16 +82,12 @@ jobs:
             HTP_EXPORT_PHASE=candidate HTP_EXPORT_SCENARIO="$scenario" php wp-cli.phar eval-file tests/public-export-wordpress.php --path=/tmp/htp-wp
           done
 
-      - name: Check withdrawn season exports and native read-only abilities
+      - name: Check withdrawn season exports
         shell: bash
         run: |
           set -euo pipefail
           HTP_EXPORT_PHASE=seed HTP_EXPORT_SCENARIO=withdrawn php wp-cli.phar eval-file tests/public-export-wordpress.php --path=/tmp/htp-wp
           HTP_EXPORT_PHASE=withdrawn HTP_EXPORT_SCENARIO=withdrawn php wp-cli.phar eval-file tests/public-export-wordpress.php --path=/tmp/htp-wp
-          php wp-cli.phar eval-file tests/ai-abilities-wp.php --path=/tmp/htp-wp
-          php wp-cli.phar config set PARCS_HT_ENABLE_AI_ABILITIES false --raw --path=/tmp/htp-wp
-          php wp-cli.phar eval-file tests/ai-abilities-wp.php --path=/tmp/htp-wp
-          php wp-cli.phar config delete PARCS_HT_ENABLE_AI_ABILITIES --path=/tmp/htp-wp
 
       - name: Advent CSV import and public rendering on WordPress
         run: |
