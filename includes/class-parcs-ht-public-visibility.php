@@ -167,7 +167,12 @@ final class Parcs_HT_Public_Visibility {
         if (is_admin() && !$doing_ajax) return $value;
         if (!is_array($value)) $value = array();
         if (!isset($value['years']) || !is_array($value['years'])) $value['years'] = array();
-        foreach (self::all_years() as $year) {
+        // An orphaned legacy quote year must never survive a deleted season.
+        $years = self::all_years();
+        foreach (array_keys($value['years']) as $year) {
+            if (!in_array((string)$year, $years, true)) unset($value['years'][$year]);
+        }
+        foreach ($years as $year) {
             $fallback = isset($value['years'][$year]['enabled']) && (string)$value['years'][$year]['enabled'] === '1';
             $value['years'][$year] = array('enabled'=>self::module_visible($year, 'group_quotes_enabled', $fallback) ? '1' : '0');
         }
