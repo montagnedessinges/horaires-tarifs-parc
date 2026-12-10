@@ -31,3 +31,9 @@ Sur FDS 2027 uniquement : activer choix préalable et distinction des groupes ; 
 ## 4. Recette obligatoire
 
 FR et EN : vérifier date non autorisée, date sans tarifs, 19/20 participants, groupe handicap avec 5 personnes et 2 accompagnateurs, 7/10/17 enfants scolaires avec assez d'adultes et total éligible, groupe classique 15 enfants et 20 adultes, retour à une ancienne saison, modification des effectifs après ouverture, formulaire réinitialisé, copie mail à l'équipe. Vérifier la concordance des valeurs envoyées avec les champs CF7, les conditions, les mails et les totaux serveur. Ne pas activer en production si l'un des formulaires ne propose pas les trois valeurs correspondantes.
+
+## 5. Contrôle du thème FDS (10/12/2026)
+
+Archive analysée : `theme-FDS-liens-horaires-corriges.zip` du 09/12/2026. Le dossier du thème porte le nom `montagnedessinges` dans cette archive FDS. Le fichier `assets/js/script.js`, lignes 512–572, contient un ancien moteur déclenché par la présence de `#wpcf7-f806-o1` : calcul de gratuité par floor(enfants/10), tarifs codés en dur 7 / 9,50 / 6 €, et ancien bloc moins de 14 ans. Les sélecteurs de calcul sont globaux. Le CSS lignes 80–82 désactive les interactions avec les champs calculés ; cela ne calcule aucun montant.
+
+Avant activation, vérifier l'identifiant réel des formulaires et le chargement effectif du script. Si ce moteur historique s'exécute sur un formulaire géré par Gestion du parc, neutraliser uniquement son calcul sur ce formulaire (scoper les anciens sélecteurs aux formulaires non gérés), après sauvegarde du code d'origine. Ne pas supprimer aveuglément tout le bloc ni les éventuels usages historiques d'autres formulaires. Le moteur de l'extension doit être l'unique source de calcul. Ne pas modifier le thème MDS pour cette évolution. Archive vérifiée, installation effective du thème non confirmée. Aucun thème WordPress modifié à ce stade.
