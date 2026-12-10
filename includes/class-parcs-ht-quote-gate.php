@@ -231,8 +231,12 @@ final class Parcs_HT_Quote_Gate {
     public static function assets() {
         $s = self::settings();
         // Always display the date gate when a closure policy can refuse a date.
-        if ((string)$s['enabled'] !== '1' && (string)$s['allow_closed_group_quotes'] === '1' && !$s['closed_date_exceptions']) return;
         $quote_settings = class_exists('Parcs_HT_Group_Quotes') ? Parcs_HT_Group_Quotes::settings() : array();
+        $preflight = false;
+        foreach (($quote_settings['seasons'] ?? array()) as $year => $season) {
+            if (($season['published'] ?? '0') === '1' && Parcs_HT_Group_Quotes::minimum_rule($year, $quote_settings)['preflight'] === '1') { $preflight = true; break; }
+        }
+        if (!$preflight && (string)$s['enabled'] !== '1' && (string)$s['allow_closed_group_quotes'] === '1' && !$s['closed_date_exceptions']) return;
         $visit_field = (string)($quote_settings['visit_field'] ?? 'visite');
         $group_field = (string)($quote_settings['group_field'] ?? 'groupedevis');
         $language = self::request_language();
