@@ -7,6 +7,7 @@ $version = release_contract_plugin_version($root);
 $gate = file_get_contents($root . '/includes/class-parcs-ht-quote-gate.php');
 $admin = file_get_contents($root . '/includes/class-parcs-ht-admin-groups.php');
 $js = file_get_contents($root . '/assets/admin-groups.js');
+$gate_js = file_get_contents($root . '/assets/quote-gate.js');
 $languages = file_get_contents($root . '/includes/class-parcs-ht-quote-languages.php');
 $quote_save = file_get_contents($root . '/includes/class-parcs-ht-quote-page-save.php');
 
