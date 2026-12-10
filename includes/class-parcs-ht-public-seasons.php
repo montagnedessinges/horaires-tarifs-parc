@@ -58,7 +58,8 @@ final class Parcs_HT_Public_Seasons {
     private static function shortcode_kind($tag) {
         $base = preg_replace('/_(fr|en|de)$/', '', (string)$tag);
         if ($base === 'parc_tarifs_groupes') return 'groups';
-        if (in_array($base, array('parc_horaires_tarifs','parc_tableau_tarifs'), true)) return 'core';
+        if ($base === 'parc_tableau_tarifs') return 'tariffs';
+        if ($base === 'parc_horaires_tarifs') return 'core';
         return '';
     }
 
@@ -69,7 +70,7 @@ final class Parcs_HT_Public_Seasons {
         if ($kind === '') return false;
         $requested = self::requested_year();
         if ($requested === '') return false;
-        $years = self::visible_years($kind === 'groups');
+        $years = self::years_for_kind($kind);
         if (in_array($requested, $years, true)) self::$year_scope = $requested;
         return false;
     }
@@ -134,7 +135,22 @@ final class Parcs_HT_Public_Seasons {
         return is_array(self::$raw_group) ? self::$raw_group : array();
     }
 
+    private static function years_for_kind($kind) {
+        if (class_exists('Parcs_HT_Public_Visibility')) {
+            if ($kind === 'groups') return Parcs_HT_Public_Visibility::group_tariff_years();
+            if ($kind === 'tariffs') return Parcs_HT_Public_Visibility::tariff_years();
+            return Parcs_HT_Public_Visibility::order_years(array_merge(
+                Parcs_HT_Public_Visibility::calendar_years(),
+                Parcs_HT_Public_Visibility::tariff_years()
+            ));
+        }
+        return self::visible_years($kind === 'groups');
+    }
+
     public static function visible_years($groups_only = false) {
+        if (class_exists('Parcs_HT_Public_Visibility')) {
+            return $groups_only ? Parcs_HT_Public_Visibility::group_tariff_years() : Parcs_HT_Public_Visibility::calendar_years();
+        }
         $settings = self::raw_main();
         $today = self::today($settings);
         $years = array();
@@ -204,7 +220,7 @@ final class Parcs_HT_Public_Seasons {
             return $output;
         }
         $base = preg_replace('/_(fr|en|de)$/', '', (string)$tag);
-        $years = self::visible_years($kind === 'groups');
+        $years = self::years_for_kind($kind);
         $selected = self::selected_year($years);
         self::$year_scope = '';
         if (count($years) < 2) return $output;
