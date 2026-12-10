@@ -7,8 +7,17 @@ $version = release_contract_plugin_version($root);
 $gate = file_get_contents($root . '/includes/class-parcs-ht-quote-gate.php');
 $admin = file_get_contents($root . '/includes/class-parcs-ht-admin-groups.php');
 $js = file_get_contents($root . '/assets/admin-groups.js');
+$gate_js = file_get_contents($root . '/assets/quote-gate.js');
 $languages = file_get_contents($root . '/includes/class-parcs-ht-quote-languages.php');
 $quote_save = file_get_contents($root . '/includes/class-parcs-ht-quote-page-save.php');
+
+release_contract_require_all($gate_js, array(
+    'function ensureCanonicalOption(kind)',
+    'Group with people with disabilities',
+    'Group with disabilities',
+    'option.value = value',
+    'var hasValue = ensureCanonicalOption(kind)',
+), 'Translated CF7 category values');
 
 release_contract_require_all($gate, array(
     'closed_message_fr', 'closed_message_en', 'closed_message_de',

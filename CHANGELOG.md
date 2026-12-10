@@ -1,3 +1,8 @@
+## 1.21.17 — Valeurs anglaises du préformulaire groupes
+
+- Accepte les libellés de catégories du CF7 anglais lorsque le navigateur expose le libellé traduit comme valeur d’option, puis restaure la valeur canonique avant préremplissage, conditions et calcul côté serveur.
+- Ajoute une vérification de contrat pour ce raccord multilingue. Les règles de minimum et de gratuité restent propres à l’année et aux catégories configurées.
+
 ## 1.21.16 — Éligibilité facultative des devis groupes
 
 - Réutilise le sélecteur de date pour vérifier, en option annuelle, le type et les effectifs avant d’afficher et préremplir CF7. Les dates interdites restent prioritaires.

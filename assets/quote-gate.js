@@ -52,6 +52,29 @@
         function cf7Value(kind) {
             return kind === 'disability' ? String(quoteConfig.disabilityValue || '') : kind === 'standard' ? String(activeRule.standard_value || '') : String(quoteConfig.schoolValue || '');
         }
+        function ensureCanonicalOption(kind) {
+            var value = cf7Value(kind);
+            if (!$cf7Group.is('select') || !value) return false;
+            var options = $cf7Group.find('option').toArray();
+            if (options.some(function (option) { return option.value === value; })) return true;
+
+            // Some translated CF7 select fields expose the English label as the option
+            // value even when the pipe value is configured. Match the displayed label,
+            // then restore the canonical value expected by conditions and server pricing.
+            var aliases = {
+                school: ['School / extracurricular group', 'School / extracurricular'],
+                standard: ['Standard group', 'Other organised group'],
+                disability: ['Group with people with disabilities', 'Group with disabilities']
+            };
+            var labels = aliases[kind] || [];
+            var option = options.find(function (item) {
+                var label = String(item.textContent || '').trim();
+                return labels.indexOf(label) !== -1;
+            });
+            if (!option) return false;
+            option.value = value;
+            return true;
+        }
         function ruleFor(date) {
             var year = String(date).slice(0,4);
             var row = quoteConfig.seasons && quoteConfig.seasons[year];
@@ -80,7 +103,7 @@
             }
             var value = cf7Value(kind);
             var $a = $form.find(fieldSelector(fields[0])).first(), $b = $form.find(fieldSelector(fields[1])).first();
-            var hasValue = $cf7Group.is('select') && $cf7Group.find('option').toArray().some(function(option){return option.value === value;});
+            var hasValue = ensureCanonicalOption(kind);
             if (!hasValue || !$a.length || !$b.length) { preflightMessage(terms.setup, activeRule.minimum_contact, 'error'); return; }
             syncing = true;
             $cf7Date.val(activeDate).trigger('change');
