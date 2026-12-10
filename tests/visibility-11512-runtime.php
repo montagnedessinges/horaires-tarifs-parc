@@ -103,6 +103,15 @@ foreach (array('2026-10-29'=>array('2026'),'2026-10-30'=>array('2027'),'2026-10-
  check11512(Parcs_HT_Group_Tariff_Settings::public_years()===$expected, "group tariffs follow central visibility on $date");
  check11512(Parcs_HT_Group_Tariff_Settings::public_year()===$expected[0], "group tariff shortcode selects the centrally visible season on $date");
  check11512(Parcs_HT_Display_Policy::group_schedule_years()===$expected, "group schedules follow central visibility on $date");
+ check11512(Parcs_HT_Public_Visibility::calendar_years()===$expected, "calendar follows central visibility on $date");
+ check11512(Parcs_HT_Public_Visibility::quote_years()===$expected, "quote visibility follows central visibility on $date");
+ $state = Parcs_HT_Public_Visibility::filter_quote_state(array('years'=>array(
+     '2026'=>array('enabled'=>'1'), '2027'=>array('enabled'=>'1'), '2099'=>array('enabled'=>'1')
+ )));
+ check11512(!isset($state['years']['2099']), 'orphaned legacy quote year not exposed');
+ foreach (array('2026','2027') as $year) {
+     check11512(($state['years'][$year]['enabled']==='1')===in_array($year,$expected,true), "quote state matches public year $year on $date");
+ }
 }
 unset($GLOBALS['test_today']);
 
@@ -142,3 +151,26 @@ preg_match('/data-htp-year-panel="2026".*?(?=data-htp-year-panel="2027")/s',$htm
 check11512(strpos($match[0],'12 €')!==false && strpos($match[0],'data-htp-channel="online"')===false,'real 2026 HTML has onsite price and no online cell');
 check11512(strpos($html,'data-htp-channel="onsite"')<strpos($html,'data-htp-channel="online"'),'real HTML uses onsite before online');
 if (getenv('HTP_RENDER_PATH')) file_put_contents(getenv('HTP_RENDER_PATH'),$html);
+
+/* Canonical tab selection, independent public modules and cache boundaries. */
+$GLOBALS['options']['main'] = array('timezone'=>'Europe/Paris','seasons'=>array(
+    '2026'=>array('published'=>'1','calendar_visible'=>'1','retail_tariffs_visible'=>'1','group_tariffs_visible'=>'0','tariffs'=>$visitor),
+    '2027'=>array('published'=>'0','calendar_visible'=>'0','retail_tariffs_visible'=>'0','groups_schedule_visible'=>'1','group_tariffs_visible'=>'1','tariffs'=>array('groups'=>$rows)),
+));
+Parcs_HT_Display_Policy::filter_main_option($GLOBALS['options']['main']);
+check11512(Parcs_HT_Public_Seasons::visible_years()===array('2026'), 'visitor calendar selector excludes group-only year');
+check11512(Parcs_HT_Public_Seasons::visible_years(true)===array('2027'), 'group selector does not require public visitor calendar');
+$selector = new ReflectionMethod('Parcs_HT_Public_Seasons','years_for_kind');
+$selector->setAccessible(true);
+check11512($selector->invoke(null,'tariffs')===array('2026','2027'), 'tariff selector follows independent published grids');
+check11512($selector->invoke(null,'core')===array('2026'), 'outer calendar selector remains independent from tariff tabs');
+$zone = new DateTimeZone('Europe/Paris');
+$boundary = new DateTimeImmutable('2027-03-29 00:00:00',$zone);
+$settings = array('timezone'=>'Europe/Paris','seasons'=>array(
+    '2026'=>array('public_display_until'=>'2027-03-29'),
+    '2027'=>array('public_display_from'=>'2027-03-29','public_display_until'=>'2027-11-08'),
+));
+$stamp = $boundary->getTimestamp();
+check11512(Parcs_HT_Public_Visibility::next_transition_timestamp($settings,$stamp-1)===$stamp, 'next transition is local midnight, including daylight saving time');
+check11512(Parcs_HT_Public_Visibility::next_transition_timestamp($settings,$stamp)===(new DateTimeImmutable('2027-11-08 00:00:00',$zone))->getTimestamp(), 'the next cutoff is scheduled after the current boundary');
+check11512(Parcs_HT_Public_Visibility::next_transition_timestamp($settings,(new DateTimeImmutable('2027-11-08 00:00:00',$zone))->getTimestamp())===0, 'no transition after last cutoff');
