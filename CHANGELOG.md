@@ -1,3 +1,9 @@
+## 1.21.15 — Horaires publics et retrait du prototype MCP
+
+- Projection publique des horaires habituels et exceptionnels via le moteur journalier existant : les dates exceptionnelles ne conservent plus d'horaire habituel concurrent. Les exceptions hors saison sont exclues. Les créneaux fractionnés et priorités sont conservés.
+- Calendrier sémantique et Schema.org utilisent cette projection ; aucune modification des données enregistrées ou du design du calendrier interactif.
+- Retrait du prototype MCP / Abilities et de ses tests dédiés. Les modules IA & Google, FAQ et les autres workflows restent en place.
+
 ## 1.21.14 — Boutons partenaires du calendrier de l’Avent
 
 - Sépare les liens Facebook, Instagram et site web en boutons avec pictogrammes, zones tactiles de 44 px, espacement et retour à la ligne. Couleur de la campagne, libellé du site traduit, ouverture dans un nouvel onglet.

@@ -243,17 +243,17 @@ final class Parcs_HT_AI_Google {
         $special = array();
         foreach ((array)($all['seasons'] ?? array()) as $year => $season) {
             if (!self::public_season($year, $season)) continue;
-            $season_start = (string)($season['season_start'] ?? '');
-            $season_end = (string)($season['season_end'] ?? '');
-            foreach ((array)($season['regular_periods'] ?? array()) as $row) {
+            if (class_exists('Parcs_HT_WordPress_Events')) $season = Parcs_HT_WordPress_Events::season($season, (string)$year, self::current_language());
+            $projection = Parcs_HT_Schedule::opening_projection($season, (array)($all['general'] ?? array()), Parcs_HT_Schedule::timezone($all));
+            foreach ($projection['regular_periods'] as $row) {
                 if (!is_array($row) || (string)($row['enabled'] ?? '0') !== '1') continue;
                 $opens = self::valid_time($row['open'] ?? '');
                 $closes = self::valid_time($row['close'] ?? '');
                 $days = self::schema_day_urls($row['weekdays'] ?? array());
                 if ($opens === '' || $closes === '' || !$days) continue;
                 $base = array('@type'=>'OpeningHoursSpecification','dayOfWeek'=>$days,'opens'=>$opens,'closes'=>$closes);
-                $from = (string)($row['start'] ?? $season_start);
-                $through = (string)($row['end'] ?? $season_end);
+                $from = (string)($row['start']);
+                $through = (string)($row['end']);
                 if (preg_match('/^20\d{2}-\d{2}-\d{2}$/', $from)) $base['validFrom'] = $from;
                 if (preg_match('/^20\d{2}-\d{2}-\d{2}$/', $through)) $base['validThrough'] = $through;
                 $regular[] = $base;
@@ -266,7 +266,7 @@ final class Parcs_HT_AI_Google {
                     $regular[] = $second;
                 }
             }
-            foreach ((array)($season['exceptions'] ?? array()) as $row) {
+            foreach ($projection['exceptions'] as $row) {
                 if (!is_array($row) || (string)($row['enabled'] ?? '0') !== '1') continue;
                 $from = (string)($row['start'] ?? '');
                 $through = (string)($row['end'] ?? $from);

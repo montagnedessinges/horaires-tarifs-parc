@@ -68,8 +68,12 @@ jobs:
           # 1.21.11 intentionally changes only the quote calculator; its DOM and
           # server contracts are tested by the release quality matrix.
           test -f assets/group-quotes.js
-          diff -qr --exclude=group-quotes.js --exclude=tariffs-ui.css /tmp/htp-export-baseline/assets assets
-          test "$(git diff --name-only 3c51cce23b2865aeae593160d571cf6739b2a7a5 -- assets)" = "$(printf '%s\n' assets/group-quotes.js assets/tariffs-ui.css)"
+          # Advent partner buttons were intentionally restyled in 1.21.14.
+          # Compare that one asset byte-for-byte with the released version.
+          git fetch --no-tags origin refs/tags/v1.21.14
+          git show FETCH_HEAD:assets/advent.css | cmp - assets/advent.css
+          diff -qr --exclude=advent.css --exclude=group-quotes.js --exclude=tariffs-ui.css /tmp/htp-export-baseline/assets assets
+          test "$(git diff --name-only 3c51cce23b2865aeae593160d571cf6739b2a7a5 -- assets)" = "$(printf '%s\n' assets/advent.css assets/group-quotes.js assets/tariffs-ui.css)"
           php -r '$old=file_get_contents("/tmp/htp-export-baseline/assets/tariffs-ui.css"); $expected=$old."\n/* Accessible tariff context: scoped so the visual grid stays unchanged, even without theme helpers. */\n.parcs-ht-tariff-ui__price .parcs-ht-tariff-ui__sr-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}\n"; if (file_get_contents("assets/tariffs-ui.css") !== $expected) { fwrite(STDERR,"Unexpected tariff CSS changes\n"); exit(1); }'
           plugin_dir=/tmp/htp-wp/wp-content/plugins/horaires-tarifs-parc
           for scenario in mds fds groups-only; do
@@ -82,16 +86,12 @@ jobs:
             HTP_EXPORT_PHASE=candidate HTP_EXPORT_SCENARIO="$scenario" php wp-cli.phar eval-file tests/public-export-wordpress.php --path=/tmp/htp-wp
           done
 
-      - name: Check withdrawn season exports and native read-only abilities
+      - name: Check withdrawn season exports
         shell: bash
         run: |
           set -euo pipefail
           HTP_EXPORT_PHASE=seed HTP_EXPORT_SCENARIO=withdrawn php wp-cli.phar eval-file tests/public-export-wordpress.php --path=/tmp/htp-wp
           HTP_EXPORT_PHASE=withdrawn HTP_EXPORT_SCENARIO=withdrawn php wp-cli.phar eval-file tests/public-export-wordpress.php --path=/tmp/htp-wp
-          php wp-cli.phar eval-file tests/ai-abilities-wp.php --path=/tmp/htp-wp
-          php wp-cli.phar config set PARCS_HT_ENABLE_AI_ABILITIES false --raw --path=/tmp/htp-wp
-          php wp-cli.phar eval-file tests/ai-abilities-wp.php --path=/tmp/htp-wp
-          php wp-cli.phar config delete PARCS_HT_ENABLE_AI_ABILITIES --path=/tmp/htp-wp
 
       - name: Advent CSV import and public rendering on WordPress
         run: |

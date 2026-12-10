@@ -156,6 +156,72 @@ final class Parcs_HT_Schedule {
         return $closed;
     }
 
+    /**
+     * Project the effective daily rules into non-overlapping public ranges.
+     * The saved rows remain untouched: removing an exception restores the
+     * normal schedule. Between rule boundaries only the weekday can change.
+     */
+    public static function opening_projection($season, $general = array(), $timezone = 'Europe/Paris') {
+        $projection = array('regular_periods'=>array(), 'exceptions'=>array());
+        $start = (string)($season['season_start'] ?? '');
+        $end = (string)($season['season_end'] ?? '');
+        if (!self::valid_date($start) || !self::valid_date($end) || $start > $end) return $projection;
+
+        $tz = new DateTimeZone(self::timezone(array('timezone'=>$timezone)));
+        $after_end = (new DateTimeImmutable($end, $tz))->modify('+1 day')->format('Y-m-d');
+        $boundaries = array($start, $after_end);
+        foreach (array('regular_periods', 'exceptions') as $type) {
+            foreach (self::enabled_rows($season[$type] ?? array()) as $row) {
+                $from = (string)($row['start'] ?? '');
+                $through = (string)($row['end'] ?? '');
+                if (!self::valid_date($from) || !self::valid_date($through) || $from > $through) continue;
+                if ($through < $start || $from > $end) continue;
+                $boundaries[] = max($from, $start);
+                $boundaries[] = (new DateTimeImmutable(min($through, $end), $tz))->modify('+1 day')->format('Y-m-d');
+            }
+        }
+        $boundaries = array_values(array_unique($boundaries));
+        sort($boundaries, SORT_STRING);
+
+        for ($i = 0; $i < count($boundaries) - 1; $i++) {
+            $first = new DateTimeImmutable($boundaries[$i], $tz);
+            $last = (new DateTimeImmutable($boundaries[$i + 1], $tz))->modify('-1 day');
+            $regular = array();
+
+            // Exceptions apply to every date in this interval; ordinary
+            // rules repeat weekly. Use the same resolver as the calendar.
+            for ($day = $first, $n = 0; $day <= $last && $n < 7; $day = $day->modify('+1 day'), $n++) {
+                $state = self::resolve_day($season, $general, $day->format('Y-m-d'), $timezone);
+                if (!empty($state['exceptional'])) {
+                    $row = $state['exception'];
+                    $projection['exceptions'][] = array_replace($row, array(
+                        'start'=>$first->format('Y-m-d'),
+                        'end'=>$last->format('Y-m-d'),
+                    ));
+                    break;
+                }
+                if (empty($state['open'])) continue;
+
+                $row = $state['period'];
+                $key = serialize($row);
+                if (!isset($regular[$key])) {
+                    $regular[$key] = array_replace($row, array(
+                        'start'=>$first->format('Y-m-d'),
+                        'end'=>$last->format('Y-m-d'),
+                        'weekdays'=>array(),
+                    ));
+                }
+                $regular[$key]['weekdays'][] = $day->format('N');
+            }
+            foreach ($regular as $row) {
+                sort($row['weekdays'], SORT_NUMERIC);
+                $projection['regular_periods'][] = $row;
+            }
+        }
+
+        return $projection;
+    }
+
     public static function calendar_items($season, $date, $language) {
         $out = array();
         foreach ((array)($season['special_periods'] ?? array()) as $row) {

@@ -293,9 +293,10 @@ final class Parcs_HT_Calendar_Semantic {
                 continue;
             }
             if (class_exists('Parcs_HT_WordPress_Events')) $season = Parcs_HT_WordPress_Events::season($season, $year, $language);
-            $regular = self::regular_items($season, $language, $labels);
-            $exceptions = self::exception_items($season, $language, $labels, false);
-            $closures = self::exception_items($season, $language, $labels, true);
+            $projection = Parcs_HT_Schedule::opening_projection($season, $general, Parcs_HT_Schedule::timezone($all));
+            $regular = self::regular_items($projection, $language, $labels);
+            $exceptions = self::exception_items($projection, $language, $labels, false);
+            $closures = self::exception_items($projection, $language, $labels, true);
             $events = self::period_items($season, $language, $labels, true);
             $periods = self::period_items($season, $language, $labels, false);
             $holidays = self::holiday_items($season, $general, $language, $labels);
