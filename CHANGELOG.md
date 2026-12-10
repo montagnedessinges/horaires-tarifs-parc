@@ -1,3 +1,10 @@
+## 1.21.16 — Éligibilité facultative des devis groupes
+
+- Réutilise le sélecteur de date pour vérifier, en option annuelle, le type et les effectifs avant d’afficher et préremplir CF7. Les dates interdites restent prioritaires.
+- Ajoute la distinction facultative entre groupes scolaires/extrascolaires et classiques, sans gratuité enfant pour ces derniers. Seuil de première gratuité configurable ; valeur 0 conserve le calcul historique.
+- Sous le minimum configuré, le contrôle préalable masque le formulaire et indique le contact e-mail ; les groupes handicap restent exemptés si configurés. Contrôles serveur et navigateur.
+- Options désactivées par défaut, données existantes conservées. Adaptation CF7 FR/EN requise avant activation sur FDS : voir `docs/DEVIS-GROUPES-FDS-2027-CF7.md`. Aucun formulaire de production modifié.
+
 ## 1.21.15 — Horaires publics et retrait du prototype MCP
 
 - Projection publique des horaires habituels et exceptionnels via le moteur journalier existant : les dates exceptionnelles ne conservent plus d'horaire habituel concurrent. Les exceptions hors saison sont exclues. Les créneaux fractionnés et priorités sont conservés.

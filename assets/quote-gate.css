@@ -8,3 +8,9 @@
 .parcs-ht-gate-active.parcs-ht-gate-open .parcs-ht-quote-form{display:block!important}
 
 .parcs-ht-quote-gate-message[data-kind="blocked"]{font-weight:600}
+
+.parcs-ht-quote-preflight{margin:12px 0 0}
+.parcs-ht-quote-preflight label{display:flex;flex-direction:column;gap:4px;font:inherit;min-width:0}
+.parcs-ht-quote-preflight select,.parcs-ht-quote-preflight input{width:100%;max-width:100%;min-height:44px;padding:8px 10px;font:inherit;box-sizing:border-box}
+.parcs-ht-quote-preflight-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-top:12px}
+.parcs-ht-quote-gate-message[data-kind="minimum"]{font-weight:600}

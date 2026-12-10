@@ -72,8 +72,9 @@ jobs:
           # Compare that one asset byte-for-byte with the released version.
           git fetch --no-tags origin refs/tags/v1.21.14
           git show FETCH_HEAD:assets/advent.css | cmp - assets/advent.css
-          diff -qr --exclude=advent.css --exclude=group-quotes.js --exclude=tariffs-ui.css /tmp/htp-export-baseline/assets assets
-          test "$(git diff --name-only 3c51cce23b2865aeae593160d571cf6739b2a7a5 -- assets)" = "$(printf '%s\n' assets/advent.css assets/group-quotes.js assets/tariffs-ui.css)"
+          # 1.21.16 extends the quote gate only; opt-in and legacy DOM behavior are tested by pnpm test in release CI.
+          diff -qr --exclude=advent.css --exclude=group-quotes.js --exclude=quote-gate.css --exclude=quote-gate.js --exclude=tariffs-ui.css /tmp/htp-export-baseline/assets assets
+          test "$(git diff --name-only 3c51cce23b2865aeae593160d571cf6739b2a7a5 -- assets)" = "$(printf '%s\n' assets/advent.css assets/group-quotes.js assets/quote-gate.css assets/quote-gate.js assets/tariffs-ui.css)"
           php -r '$old=file_get_contents("/tmp/htp-export-baseline/assets/tariffs-ui.css"); $expected=$old."\n/* Accessible tariff context: scoped so the visual grid stays unchanged, even without theme helpers. */\n.parcs-ht-tariff-ui__price .parcs-ht-tariff-ui__sr-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}\n"; if (file_get_contents("assets/tariffs-ui.css") !== $expected) { fwrite(STDERR,"Unexpected tariff CSS changes\n"); exit(1); }'
           plugin_dir=/tmp/htp-wp/wp-content/plugins/horaires-tarifs-parc
           for scenario in mds fds groups-only; do
