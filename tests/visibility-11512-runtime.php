@@ -82,12 +82,12 @@ foreach (range(0,15) as $mask) {
 }
 // Régression #95 : les sélecteurs historiques doivent respecter la même fenêtre de visibilité.
 $season2026 = array(
- 'published'=>'1','calendar_visible'=>'0','retail_tariffs_visible'=>'0','groups_schedule_visible'=>'0','group_tariffs_visible'=>'0',
+ 'published'=>'1','calendar_visible'=>'0','retail_tariffs_visible'=>'0','groups_schedule_visible'=>'0','group_tariffs_visible'=>'0','group_quotes_enabled'=>'0',
  'public_display_from'=>'2026-01-01','public_display_until'=>'2026-10-30',
  'tariffs'=>array('groups'=>array(array('enabled'=>'1','price'=>'9 €'))),
 );
 $season2027 = array(
- 'published'=>'0','calendar_visible'=>'0','retail_tariffs_visible'=>'0','groups_schedule_visible'=>'0','group_tariffs_visible'=>'0',
+ 'published'=>'0','calendar_visible'=>'0','retail_tariffs_visible'=>'0','groups_schedule_visible'=>'0','group_tariffs_visible'=>'0','group_quotes_enabled'=>'0',
  'public_display_from'=>'2026-10-30','public_display_until'=>'',
  'tariffs'=>array('groups'=>array(array('enabled'=>'1','price'=>'9,50 €'))),
 );
