@@ -10,13 +10,121 @@ if (!defined('ABSPATH')) { exit; }
  * de disparition, tous les modules sont inactifs. La disparition est prioritaire.
  */
 final class Parcs_HT_Public_Visibility {
+    const TRANSITION_HOOK = 'parcs_ht_public_season_transition';
+    const EXPORT_CACHE_MARKER = 'parcs_ht_legacy_export_cache_removed';
+
     public static function init() {
+        add_action('admin_init', array(__CLASS__, 'maintain_publication'));
+        add_action('init', array(__CLASS__, 'migrate_legacy_exports'), 20);
+        add_action(self::TRANSITION_HOOK, array(__CLASS__, 'on_transition'));
+        add_action('updated_option', array(__CLASS__, 'on_settings_updated'), 20, 3);
+        add_action('added_option', array(__CLASS__, 'on_settings_added'), 20, 2);
+        add_action('litespeed_control_finalize', array(__CLASS__, 'limit_litespeed_ttl'));
         add_filter('option_' . Parcs_HT_Defaults::OPTION, array(__CLASS__, 'filter_calendar_window'), 8, 1);
         add_filter('pre_update_option_' . Parcs_HT_Defaults::OPTION, array(__CLASS__, 'save_window'), 98, 3);
         add_action('admin_enqueue_scripts', array(__CLASS__, 'admin_assets'), 99);
         if (class_exists('Parcs_HT_Group_Quotes')) {
             add_filter('option_' . Parcs_HT_Group_Quotes::STATE_OPTION, array(__CLASS__, 'filter_quote_state'), 20, 1);
         }
+    }
+
+    /**
+     * Find the next midnight in the park's timezone, not the server's.
+     * The same publication dates drive the runtime decision and the cache.
+     */
+    public static function next_transition_timestamp($settings, $now) {
+        $settings = is_array($settings) ? $settings : array();
+        try { $zone = new DateTimeZone((string)($settings['timezone'] ?? 'Europe/Paris')); }
+        catch (Exception $e) { $zone = new DateTimeZone('Europe/Paris'); }
+        $next = 0;
+        foreach ((array)($settings['seasons'] ?? array()) as $year => $season) {
+            if (!preg_match('/^20\\d{2}$/', (string)$year) || !is_array($season)) continue;
+            foreach (array('public_display_from', 'public_display_until') as $field) {
+                $date = self::clean_date($season[$field] ?? '');
+                if ($date === '') continue;
+                $boundary = DateTimeImmutable::createFromFormat('!Y-m-d', $date, $zone);
+                if (!$boundary || $boundary->format('Y-m-d') !== $date) continue;
+                $timestamp = $boundary->getTimestamp();
+                if ($timestamp > $now && (!$next || $timestamp < $next)) $next = $timestamp;
+            }
+        }
+        return $next;
+    }
+
+    private static function schedule_transition($settings, $replace_overdue = false) {
+        $now = time();
+        $next = self::next_transition_timestamp($settings, $now);
+        $scheduled = wp_next_scheduled(self::TRANSITION_HOOK);
+        // Let an overdue event perform the purge, unless a settings save already did it.
+        if ($scheduled && $scheduled <= $now && !$replace_overdue) return;
+        if ($scheduled && (int)$scheduled === $next) return;
+        if ($scheduled) wp_clear_scheduled_hook(self::TRANSITION_HOOK);
+        if ($next) wp_schedule_single_event($next, self::TRANSITION_HOOK);
+    }
+
+    private static function visibility_signature($settings) {
+        $signature = array('timezone'=>(string)($settings['timezone'] ?? 'Europe/Paris'));
+        foreach ((array)($settings['seasons'] ?? array()) as $year => $season) {
+            if (!is_array($season)) continue;
+            $signature[(string)$year] = array_intersect_key($season, array_flip(array(
+                'published', 'calendar_visible', 'retail_tariffs_visible', 'groups_schedule_visible',
+                'group_tariffs_visible', 'group_quotes_enabled', 'public_display_from', 'public_display_until'
+            )));
+            ksort($signature[(string)$year]);
+        }
+        ksort($signature);
+        return $signature;
+    }
+
+    public static function on_settings_updated($option, $old, $value) {
+        if ($option !== Parcs_HT_Defaults::OPTION || !is_array($value)) return;
+        if (self::visibility_signature(is_array($old) ? $old : array()) === self::visibility_signature($value)) return;
+        self::purge_public_cache();
+        self::schedule_transition($value, true);
+    }
+
+    public static function on_settings_added($option, $value) {
+        self::on_settings_updated($option, array(), $value);
+    }
+
+    private static function purge_public_cache() {
+        // LiteSpeed is optional. Other caches/CDNs require their own integration.
+        do_action('litespeed_purge_all');
+    }
+
+    public static function on_transition() {
+        self::purge_public_cache();
+        self::schedule_transition(self::all_settings(), true);
+    }
+
+    public static function maintain_publication() {
+        if (!current_user_can('manage_options')) return;
+        self::schedule_transition(self::all_settings());
+    }
+
+    public static function migrate_legacy_exports() {
+        // Run after upgrade on the first uncached WordPress request, not only
+        // after an administrator opens the dashboard. Throttle failed retries.
+        if (get_option(self::EXPORT_CACHE_MARKER, '') === '1') return;
+        if (get_transient(self::EXPORT_CACHE_MARKER)) return;
+        set_transient(self::EXPORT_CACHE_MARKER, '1', 10 * MINUTE_IN_SECONDS);
+        if (!class_exists('Parcs_HT_Shortcodes')) require_once PARCS_HT_DIR . 'includes/class-parcs-ht-shortcodes.php';
+        if (Parcs_HT_Shortcodes::remove_legacy_export_cache()) {
+            update_option(self::EXPORT_CACHE_MARKER, '1', true);
+            delete_transient(self::EXPORT_CACHE_MARKER);
+            self::purge_public_cache();
+            self::schedule_transition(self::all_settings());
+        }
+    }
+
+    /** Do not let a new LiteSpeed cache entry survive a programmed publication boundary. */
+    public static function limit_litespeed_ttl() {
+        $now = time();
+        $next = self::next_transition_timestamp(self::all_settings(), $now);
+        if (!$next) return;
+        $ttl = (int)apply_filters('litespeed_control_ttl', 0);
+        $remaining = $next - $now;
+        if ($ttl > $remaining) do_action('litespeed_control_set_ttl', $remaining, 'Gestion du parc: publication annuelle');
     }
 
     private static function clean_date($value) {
@@ -167,7 +275,12 @@ final class Parcs_HT_Public_Visibility {
         if (is_admin() && !$doing_ajax) return $value;
         if (!is_array($value)) $value = array();
         if (!isset($value['years']) || !is_array($value['years'])) $value['years'] = array();
-        foreach (self::all_years() as $year) {
+        // An orphaned legacy quote year must never survive a deleted season.
+        $years = self::all_years();
+        foreach (array_keys($value['years']) as $year) {
+            if (!in_array((string)$year, $years, true)) unset($value['years'][$year]);
+        }
+        foreach ($years as $year) {
             $fallback = isset($value['years'][$year]['enabled']) && (string)$value['years'][$year]['enabled'] === '1';
             $value['years'][$year] = array('enabled'=>self::module_visible($year, 'group_quotes_enabled', $fallback) ? '1' : '0');
         }

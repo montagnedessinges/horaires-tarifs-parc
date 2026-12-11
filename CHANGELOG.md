@@ -1,3 +1,12 @@
+## 1.21.18 — Visibilité des saisons et retrait des exports publics statiques
+
+- Les sélecteurs annuels utilisent les modules autorisés par la politique canonique ; tarifs et horaires groupes restent indépendants des horaires visiteurs. Un enregistrement partiel ne remet pas à zéro la date de retrait.
+- Les états techniques de devis orphelins et les informations de calendrier d'une saison retirée ne sont plus exposés par le contrôle public de date.
+- Les anciens endpoints PDF respectent le millésime public demandé et servent un document généré à la demande sans redirection vers uploads. Une migration limitée aux fichiers de cache identifiés par le nom exact du générateur retire les anciennes copies statiques, y compris les révisions d'une saison encore publiée qui pourraient contenir des informations désormais masquées. Les URL statiques ne constituent plus des liens pérennes ; les endpoints historiques restent disponibles. Les brochures, devis CF7 et exports administratifs restent intacts.
+- Programme la prochaine bascule à minuit dans le fuseau du parc et purge le cache LiteSpeed lors des modifications de visibilité et à la bascule. Limite la durée de conservation des nouvelles entrées LiteSpeed jusqu'à la prochaine échéance. WP-Cron dépend du déclenchement effectif des tâches ; caches CDN/hébergeur et anciennes copies indexées restent à vérifier.
+- Confirme l'absence du prototype MCP déjà retiré en 1.21.15, sans réintroduire de capacité ni modifier Jetpack, l'IA & Google ou la FAQ.
+- Tests ajoutés aux contrats existants ; les contrôles de production et l'indexation restent à valider séparément. Aucune modification des données métier 2026/2027.
+
 ## 1.21.17 — Valeurs anglaises du préformulaire groupes
 
 - Accepte les libellés de catégories du CF7 anglais lorsque le navigateur expose le libellé traduit comme valeur d’option, puis restaure la valeur canonique avant préremplissage, conditions et calcul côté serveur.

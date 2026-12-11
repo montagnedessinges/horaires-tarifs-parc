@@ -60,6 +60,15 @@ if ($phase === 'withdrawn') {
     export_wp_expect(count($before['seasons']) === 2, 'Fixture must retain both seasons in storage');
     export_wp_expect(Parcs_HT_Public_Visibility::calendar_years() === array(), 'Withdrawn calendar years still public');
     export_wp_expect(Parcs_HT_Public_Visibility::retail_years() === array(), 'Withdrawn tariff years still public');
+    export_wp_expect(Parcs_HT_Public_Visibility::group_tariff_years() === array(), 'Withdrawn group tariff years still public');
+    export_wp_expect(Parcs_HT_Public_Visibility::group_schedule_years() === array(), 'Withdrawn group calendar years still public');
+    export_wp_expect(Parcs_HT_Public_Visibility::quote_years() === array(), 'Withdrawn quote years still public');
+    $gate = Parcs_HT_Quote_Gate::status_for_date('2027-06-15');
+    export_wp_expect($gate['valid'] && !$gate['tariffs'] && $gate['closed'] && !$gate['allowed'], 'Withdrawn quote gate leaks an actual opening day');
+    $payload = Parcs_HT_Schedule::public_settings(Parcs_HT_Defaults::settings());
+    export_wp_expect(empty($payload['seasons']) && $payload['activeSeasonYear'] === '', 'Withdrawn calendar payload leaks a year');
+    $_GET['htp_year'] = '2027';
+
     foreach (array('fr','en','de') as $lang) {
         $settings = Parcs_HT_Defaults::settings();
         $schedule = export_wp_call('schedule_export_context', array($settings,$lang));
@@ -68,6 +77,14 @@ if ($phase === 'withdrawn') {
         export_wp_expect(!export_wp_call('export_year_is_public', array($schedule,'calendar')), 'Withdrawn planning endpoint accepted');
         export_wp_expect(!export_wp_call('export_year_is_public', array($tariffs,'retail')), 'Withdrawn tariff endpoint accepted');
         export_wp_expect($tariffs['groups'] === array(), 'Withdrawn tariff data in export context');
+    }
+    unset($_GET['htp_year']);
+    foreach (array('fr','en','de') as $lang) {
+        foreach (array('parc_horaires_tarifs','parc_calendrier','parc_tableau_tarifs','parc_tarifs_groupes','parc_groupes_horaires_tarifs') as $tag) {
+            $html = do_shortcode('['.$tag.'_'.$lang.']');
+            export_wp_expect(strpos($html,'TEST-individual-') === false && strpos($html,'TEST-groups-') === false && strpos($html,'TEST-reduced-') === false, 'Withdrawn rates in initial HTML: '.$tag.' '.$lang);
+            export_wp_expect(strpos($html,'data-htp-semantic-year="2027"') === false && strpos($html,'data-htp-semantic-year="2026"') === false, 'Withdrawn calendar in initial HTML: '.$tag.' '.$lang);
+        }
     }
     export_wp_expect(get_option(Parcs_HT_Defaults::OPTION) === $before, 'Withdrawn season read modified storage');
     echo "PASS: withdrawn export contexts and preserved storage\n";

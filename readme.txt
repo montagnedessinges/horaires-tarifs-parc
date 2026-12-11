@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.17
+Stable tag: 1.21.18
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,12 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.18 =
+* Les sélecteurs annuels, les devis et leurs contrôles de date respectent la visibilité des modules et le retrait global.
+* Purge du cache LiteSpeed lors des bascules programmées à minuit dans le fuseau du parc ; durée de cache limitée avant la prochaine bascule.
+* Les anciens endpoints PDF restent disponibles pour les années publiques, mais ne redirigent plus vers des PDF statiques. Nettoyage ciblé des seuls fichiers de cache générés par l’extension ; aucune suppression des médias, devis CF7 ni données administratives.
+* Vérification de l’absence du prototype MCP déjà retiré en 1.21.15. Aucun changement de Jetpack ou du module IA & Google.
 
 = 1.21.15 =
 * Horaires publics effectifs : les exceptions remplacent les horaires habituels aux dates concernées dans le calendrier textuel et les données Schema.org. Les périodes superposées suivent la règle journalière existante ; les exceptions hors saison ne sont plus projetées.

@@ -469,7 +469,9 @@ final class Parcs_HT_Shortcodes {
         $year = Parcs_HT_Defaults::select_season_year($all);
         if (class_exists('Parcs_HT_Public_Visibility')) {
             $years = Parcs_HT_Public_Visibility::calendar_years();
-            if (!in_array((string)$year, $years, true)) $year = $years ? (string)reset($years) : '';
+            $requested = Parcs_HT_Public_Seasons::requested_year();
+            if ($requested !== '') $year = in_array($requested, $years, true) ? $requested : '';
+            elseif (!in_array((string)$year, $years, true)) $year = $years ? (string)reset($years) : '';
         }
         $season = ($year !== '' && isset($all['seasons'][$year]) && is_array($all['seasons'][$year]))
             ? $all['seasons'][$year] : array();
@@ -790,29 +792,14 @@ final class Parcs_HT_Shortcodes {
         });
     }
 
+    /**
+     * Legacy hook retained for already scheduled jobs. Public exports are now
+     * generated on demand, never written to a publicly addressable uploads cache.
+     */
     public static function pregenerate_exports() {
-        $settings = Parcs_HT_Defaults::settings();
-        foreach (array('fr','en','de') as $language) {
-            $schedule = self::schedule_export_context($settings, $language);
-            $schedule_year = (string)($schedule['year'] ?? '');
-            if (self::export_year_is_public($schedule, 'calendar')) {
-                self::build_cached_pdf('planning', $language, $schedule_year, static function () use ($schedule) {
-                    return Parcs_HT_Shortcodes::build_schedule_pdf($schedule);
-                });
-            }
-
-            $tariffs = self::tariff_export_context($settings, $language);
-            $orientation = (string)($tariffs['print']['orientation'] ?? 'portrait');
-            if (self::export_year_is_public($tariffs, 'retail')) {
-                self::build_cached_pdf('tarifs-'.$orientation, $language, (string)($tariffs['year'] ?? ''), static function () use ($tariffs, $orientation) {
-                    return Parcs_HT_Shortcodes::build_tariff_pdf($tariffs, $orientation === 'landscape');
-                });
-            }
-        }
+        self::remove_legacy_export_cache();
     }
 
-    // These are legacy public endpoints, including authenticated calls to admin-post.php.
-    // They must not resurrect a withdrawn season through an implicit fallback.
     private static function export_year_is_public($ctx, $kind) {
         $year = (string)($ctx['year'] ?? '');
         if ($year === '' || !class_exists('Parcs_HT_Public_Visibility')) return false;
@@ -821,19 +808,16 @@ final class Parcs_HT_Shortcodes {
     }
 
     private static function require_export_public_year($ctx, $kind) {
-        if (self::export_year_is_public($ctx, $kind)) return;
+        // An explicitly requested withdrawn year must not silently return a different document.
+        $requested = Parcs_HT_Public_Seasons::requested_year();
+        if (self::export_year_is_public($ctx, $kind) && ($requested === '' || $requested === (string)$ctx['year'])) return;
         nocache_headers();
         wp_die('Ce document n’est pas disponible.', '', array('response'=>404));
     }
 
     private static function serve_cached_pdf($type, $language, $year, $download_name, $builder) {
-        $cached = self::build_cached_pdf($type, $language, $year, $builder);
-        if ($cached && !empty($cached['url']) && wp_validate_redirect($cached['url'], '') !== '') {
-            wp_safe_redirect($cached['url'], 302, 'Horaires-Tarifs-Parc');
-            exit;
-        }
-        // Un domaine CDN non autorisé pour les redirections reste utilisable via le fichier local.
-        $pdf = $cached && !empty($cached['path']) ? (string)file_get_contents($cached['path']) : (string)call_user_func($builder);
+        // Keep the existing endpoints and generators; never redirect around the visibility guard.
+        $pdf = (string)call_user_func($builder);
         if (strpos($pdf, '%PDF-') !== 0) {
             self::report_export_error('pdf_generation', 'Le PDF n’a pas pu être généré.', $type.' / '.$language.' / '.$year);
             wp_die('Le document est momentanément indisponible.', '', array('response'=>503));
@@ -841,63 +825,29 @@ final class Parcs_HT_Shortcodes {
         self::output_pdf($pdf, $download_name);
     }
 
-    private static function build_cached_pdf($type, $language, $year, $builder) {
-        $uploads = wp_upload_dir();
-        if (!empty($uploads['error'])) {
-            self::report_export_error('pdf_upload_directory', 'Le dossier des médias WordPress est indisponible.', (string)$uploads['error']);
-            return false;
-        }
-        $revision = max(1, (int) get_option('parcs_ht_export_revision', 1));
-        $key = sanitize_file_name($type . '-' . $year . '-' . $language . '-r' . $revision . '-v' . PARCS_HT_VERSION);
+    /**
+     * Only plugin-generated, regenerable cache artifacts in this exact directory.
+     * Never delete media attachments, CF7 documents, administrative exports or symlinks.
+     * Old public URLs may persist in external caches; this cannot invalidate those.
+     */
+    public static function remove_legacy_export_cache() {
+        $uploads = wp_upload_dir(null, false);
+        if (!empty($uploads['error']) || empty($uploads['basedir'])) return false;
         $directory = trailingslashit($uploads['basedir']) . 'horaires-tarifs-parc-exports';
-        $url_base = trailingslashit($uploads['baseurl']) . 'horaires-tarifs-parc-exports';
-        if (!wp_mkdir_p($directory)) {
-            self::report_export_error('pdf_cache_directory', 'Le dossier du cache PDF ne peut pas être créé.', $directory);
-            return false;
+        if (is_link($directory)) return false;
+        if (!is_dir($directory)) return true;
+        $files = glob(trailingslashit($directory) . '*');
+        if ($files === false) return false;
+        $success = true;
+        foreach ($files as $file) {
+            if (!preg_match('/^(?:planning|tarifs-(?:portrait|landscape))-20[0-9]{2}-(?:fr|en|de)-r[0-9]+-v[0-9]+(?:\\.[0-9]+){2}\\.pdf(?:\\.lock|\\.tmp-[A-Za-z0-9]+)?$/D', basename($file))) continue;
+            if (is_link($file)) { $success = false; continue; }
+            if (!is_file($file)) continue;
+            wp_delete_file($file);
+            if (is_file($file)) $success = false;
         }
-        self::protect_export_directory($directory);
-        $path = trailingslashit($directory) . $key . '.pdf';
-        if (!is_file($path) || filesize($path) < 100) {
-            $lock_path = $path . '.lock';
-            $lock = @fopen($lock_path, 'c');
-            if ($lock && flock($lock, LOCK_EX)) {
-                if (!is_file($path) || filesize($path) < 100) {
-                    $pdf = (string) call_user_func($builder);
-                    $temporary = $path . '.tmp-' . wp_generate_password(8, false, false);
-                    if (strpos($pdf, '%PDF-') === 0 && @file_put_contents($temporary, $pdf, LOCK_EX) !== false && @rename($temporary, $path)) {
-                        foreach ((array) glob(trailingslashit($directory) . sanitize_file_name($type . '-' . $year . '-' . $language) . '-r*.pdf') as $old) {
-                            if ($old !== $path && is_file($old)) @unlink($old);
-                        }
-                        foreach ((array)glob(trailingslashit($directory).sanitize_file_name($type.'-'.$year.'-'.$language).'-r*.pdf.lock') as $old_lock) {
-                            if ($old_lock !== $lock_path && is_file($old_lock) && filemtime($old_lock) < time() - 5 * MINUTE_IN_SECONDS) @unlink($old_lock);
-                        }
-                    } else {
-                        if (is_file($temporary)) @unlink($temporary);
-                        self::report_export_error('pdf_cache_write', 'Le PDF n’a pas pu être écrit dans le cache.', $path);
-                    }
-                }
-                flock($lock, LOCK_UN);
-                fclose($lock);
-            } else {
-                self::report_export_error('pdf_cache_lock', 'Le verrou de génération PDF n’a pas pu être ouvert.', $lock_path);
-            }
-        }
-        if (is_file($path) && filesize($path) >= 100) {
-            return array('path'=>$path, 'url'=>$url_base . '/' . rawurlencode(basename($path)));
-        }
-        return false;
-    }
-
-    private static function protect_export_directory($directory) {
-        $index = trailingslashit($directory).'index.html';
-        if (!is_file($index)) @file_put_contents($index, '<!doctype html><title></title>', LOCK_EX);
-        $htaccess = trailingslashit($directory).'.htaccess';
-        if (!is_file($htaccess)) {
-            @file_put_contents($htaccess, "Options -Indexes\n<FilesMatch \"\\.(?:lock|tmp-[A-Za-z0-9]+)$\">\nRequire all denied\n</FilesMatch>\n<IfModule mod_headers.c>\n<FilesMatch \"\\.pdf$\">\nHeader set Cache-Control \"public, max-age=31536000, immutable\"\nHeader set X-Robots-Tag \"noindex, nofollow\"\n</FilesMatch>\n</IfModule>\n", LOCK_EX);
-        }
-        foreach ((array)glob(trailingslashit($directory).'*.tmp-*') as $temporary) {
-            if (is_file($temporary) && filemtime($temporary) < time() - HOUR_IN_SECONDS) @unlink($temporary);
-        }
+        if (!$success) self::report_export_error('legacy_pdf_cache', 'Des exports publics historiques restent à contrôler.', $directory);
+        return $success;
     }
 
     private static function report_export_error($code, $message, $details = '') {

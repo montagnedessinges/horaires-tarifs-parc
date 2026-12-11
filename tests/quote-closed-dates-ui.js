@@ -86,9 +86,16 @@ async function testMinimum() {
     w.close();
 }
 
-async function testPreflight() {
+async function testPreflight(english = false) {
     const dom = new JSDOM('<section class="parcs-ht-quote" data-htp-lang="fr"><div class="parcs-ht-quote-form-wrap"><div class="parcs-ht-quote-form"><div class="wpcf7"><form><input type="date" name="visite"><select name="groupedevis"><option value="Groupe">Groupe</option><option value="Groupe classique">Groupe classique</option><option value="Handicap">Handicap</option></select><input name="nbrenfants" class="nbrenfants"><input name="nbradultes" class="nbradultes"><input class="nbradultgratuit"><input class="nbradultpayant"><input class="nbrprixenfants"><input class="nbrprixadultes"><input class="totalprixscolaire"><input name="nbrpersohandicape" class="nbrpersohandicape"><input name="nbraccompa" class="nbraccompa"><input class="totalprixhandicape"><button type="submit">Envoyer</button></form></div></div></div></section>',{runScripts:'outside-only'});
     const w=dom.window,$=jquery(w);w.jQuery=$;
+    if (english) {
+        $('.parcs-ht-quote').attr('data-htp-lang','en');
+        const options = $('[name=groupedevis] option');
+        ['School / extracurricular group','Standard group','Group with people with disabilities'].forEach((label,i)=>{
+            options.eq(i).text(label).val(label);
+        });
+    }
     const rule={enabled:'1',minimum:20,school:'1',disability:'0',processing:'manual',allow_request:'0',preflight:'1',split_groups:'1',standard_value:'Groupe classique',first_free_min:10,minimum_contact:'test@example.org',blocked:{fr:'Minimum {minimum}'},button:{fr:'Transmettre'}};
     const row={published:'1',child:7,adult:9.5,disability:6.5,companion:6.5,free_adult_children:10,free_adult_round_threshold:5,minimumRule:rule};
     w.ParcsHTGroupQuotes={visitField:'visite',groupField:'groupedevis',schoolValue:'Groupe',disabilityValue:'Handicap',seasons:{'2027':row,'2026':Object.assign({},row,{minimumRule:{enabled:'0'}})}};
@@ -120,7 +127,9 @@ async function testPreflight() {
     assert(!quote.hasClass('parcs-ht-gate-open'),'Changing CF7 counts cannot bypass gate');
     selectType('disability');counts('5','2');
     assert(quote.hasClass('parcs-ht-gate-open'));
+    assert.equal($('[name=groupedevis]').val(),'Handicap','Translated disability category must resolve to the configured value');
     assert.equal($('[name=nbrpersohandicape]').val(),'5');
+    assert.equal($('[name=nbraccompa]').val(),'2');
     assert.equal($('.totalprixhandicape').val(),'45,50 €');
     selectDate('2027-12-01');
     assert(!quote.hasClass('parcs-ht-gate-open'),'Date policy still wins');
@@ -189,6 +198,6 @@ function testAdminSparseIndices() {
     w.close();
 }
 
-(async()=>{await testQuoteGate();await testMinimum();await testPreflight();await testAdmin();testAdminSparseIndices();console.log('OK: sélection bloquée, autorisée, tarif indisponible et périodes administrables.');})()
+(async()=>{await testQuoteGate();await testMinimum();await testPreflight();await testPreflight(true);await testAdmin();testAdminSparseIndices();console.log('OK: sélection bloquée, autorisée, tarif indisponible et périodes administrables.');})()
 .catch(error=>{console.error(error);process.exit(1)});
 
