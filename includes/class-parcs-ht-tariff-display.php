@@ -418,7 +418,12 @@ final class Parcs_HT_Tariff_Display {
             $html .= '<del><span class="screen-reader-text parcs-ht-tariff-ui__sr-label">' . esc_html(self::t($language, 'Ancien tarif', 'Previous price', 'Alter Preis')) . ': </span>' . esc_html($cell['old']) . '</del> ';
             $html .= '<span class="screen-reader-text parcs-ht-tariff-ui__sr-label">' . esc_html(self::t($language, 'Tarif actuel', 'Current price', 'Aktueller Preis')) . ': </span>';
         }
-        $html .= '<b>' . esc_html($cell['value']) . '</b> ';
+        // The free-admission value is shared by all languages in the tariff editor.
+        $value = $cell['value'];
+        if (strcasecmp($value, 'Gratuit') === 0) {
+            $value = self::t($language, 'Gratuit', 'Free', 'Kostenlos');
+        }
+        $html .= '<b>' . esc_html($value) . '</b> ';
         if ($cell['url'] !== '') $html .= '<span class="screen-reader-text"> — ' . esc_html(self::t($language, 'ouvrir la billetterie', 'open ticketing', 'Ticketshop öffnen')) . '</span>';
         return $html . '</' . $tag . '>';
     }
