@@ -327,6 +327,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
         if ($delimiter === '') self::error_redirect('Format CSV non reconnu : la colonne « ID stable » est introuvable.');
         $handle = fopen($path, 'rb');
         if (!$handle) self::error_redirect('Impossible de lire le fichier CSV.');
+        if (fread($handle, 3) !== "\xEF\xBB\xBF") rewind($handle);
 
         $headers = null;
         $records = array();
