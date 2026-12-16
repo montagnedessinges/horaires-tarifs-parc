@@ -52,13 +52,24 @@ final class Parcs_HT_FAQ_CSV_1191 {
         return self::normalize_site_code(get_option(self::SITE_CODE_OPTION, ''));
     }
 
+    private static function has_site_items($site_code) {
+        if ($site_code === '') return false;
+        $settings = self::raw_settings();
+        foreach ((array)($settings['items'] ?? array()) as $item) {
+            if (is_array($item) && self::belongs_to_site($item['id'] ?? '', $site_code)) return true;
+        }
+        return false;
+    }
+
     public static function configure_site() {
         if (!current_user_can('manage_options')) wp_die('Accès refusé.');
         check_admin_referer('parcs_ht_faq_csv_configure_site');
-        if (self::site_code() !== '') self::error_redirect('Le code FAQ de ce site est déjà configuré.');
+        $current = self::site_code();
+        if (self::has_site_items($current)) self::error_redirect('Des fiches utilisent déjà ce code FAQ. Il ne peut pas être remplacé ici.');
         $code = self::normalize_site_code(isset($_POST['site_code']) ? wp_unslash($_POST['site_code']) : '');
         if ($code === '') self::error_redirect('Indiquez le préfixe de ce site : une lettre suivie de 15 lettres ou chiffres au maximum.');
-        if (!add_option(self::SITE_CODE_OPTION, $code, '', false)) self::error_redirect('Impossible d’enregistrer le code FAQ. Actualisez la page.');
+        if ($code !== $current) update_option(self::SITE_CODE_OPTION, $code, false);
+        if (self::site_code() !== $code) self::error_redirect('Impossible d’enregistrer le code FAQ. Actualisez la page.');
         delete_transient(self::preview_key());
         self::redirect();
     }
@@ -610,6 +621,14 @@ final class Parcs_HT_FAQ_CSV_1191 {
                     </form>
                     <?php else : ?>
                     <p><strong>Code FAQ de ce site :</strong> <?php echo esc_html($site_code); ?></p>
+                    <?php if (!self::has_site_items($site_code)) : ?>
+                    <details><summary>Corriger le code avant le premier import</summary>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <input type="hidden" name="action" value="parcs_ht_faq_csv_configure_site">
+                        <?php wp_nonce_field('parcs_ht_faq_csv_configure_site'); ?>
+                        <p><label>Nouveau code <input type="text" name="site_code" maxlength="16" required></label> <button type="submit" class="button">Enregistrer le code</button></p>
+                    </form></details>
+                    <?php endif; ?>
                     <?php if ($unexported > 0) : ?><p class="description"><?php echo esc_html((string)$unexported); ?> fiche(s) désactivée(s), héritée(s) ou hors de ce site ne seront pas exportées et resteront inchangées.</p><?php endif; ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                         <input type="hidden" name="action" value="parcs_ht_faq_csv_export">
