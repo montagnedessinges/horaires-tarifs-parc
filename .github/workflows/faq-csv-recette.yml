@@ -1,0 +1,20 @@
+name: Recette FAQ CSV
+on:
+  push:
+    branches: [recette/faq-csv-par-installation]
+permissions:
+  contents: read
+jobs:
+  faq-csv:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: php -l includes/class-parcs-ht-faq-csv-1191.php
+      - run: php tests/faq-csv-site-roundtrip.php

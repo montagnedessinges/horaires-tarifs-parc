@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.18
+Stable tag: 1.21.19
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,9 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.19 =
+* Import/export CSV de la FAQ par installation, avec validation distincte et protection contre les fichiers d’un autre site.
 
 = 1.21.18 =
 * Les sélecteurs annuels, les devis et leurs contrôles de date respectent la visibilité des modules et le retrait global.

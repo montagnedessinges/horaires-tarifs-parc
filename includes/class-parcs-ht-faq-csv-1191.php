@@ -13,6 +13,8 @@ final class Parcs_HT_FAQ_CSV_1191 {
     const PREVIEW_TTL = 1800;
     const MAX_BYTES = 5242880;
     const MAX_ROWS = 2000;
+    const SITE_CODE_OPTION = 'parcs_ht_faq_csv_site_code';
+    const EXPORT_VERSION = '1';
 
     public static function init() {
         // Désactive les anciens endpoints Google 1.19.0 : ils ne sont plus
@@ -21,6 +23,8 @@ final class Parcs_HT_FAQ_CSV_1191 {
         remove_action('admin_post_parcs_ht_faq_check_google', array('Parcs_HT_FAQ', 'check_google'));
         remove_action('admin_post_parcs_ht_faq_apply_import', array('Parcs_HT_FAQ', 'apply_import'));
 
+        add_action('admin_post_parcs_ht_faq_csv_configure_site', array(__CLASS__, 'configure_site'));
+        add_action('admin_post_parcs_ht_faq_csv_export', array(__CLASS__, 'export_csv'));
         add_action('admin_post_parcs_ht_faq_csv_preview', array(__CLASS__, 'preview_csv'));
         add_action('admin_post_parcs_ht_faq_csv_apply', array(__CLASS__, 'apply_csv'));
         add_action('admin_menu', array(__CLASS__, 'replace_page'), 60);
@@ -37,6 +41,47 @@ final class Parcs_HT_FAQ_CSV_1191 {
     private static function raw_settings() {
         $settings = get_option(Parcs_HT_FAQ::OPTION, array());
         return is_array($settings) ? $settings : array();
+    }
+
+    private static function normalize_site_code($value) {
+        $code = is_string($value) ? strtoupper(trim($value)) : '';
+        return preg_match('/^[A-Z][A-Z0-9]{0,15}$/D', $code) ? $code : '';
+    }
+
+    private static function site_code() {
+        return self::normalize_site_code(get_option(self::SITE_CODE_OPTION, ''));
+    }
+
+    private static function has_site_items($site_code) {
+        if ($site_code === '') return false;
+        $settings = self::raw_settings();
+        foreach ((array)($settings['items'] ?? array()) as $item) {
+            if (is_array($item) && self::belongs_to_site($item['id'] ?? '', $site_code)) return true;
+        }
+        return false;
+    }
+
+    public static function configure_site() {
+        if (!current_user_can('manage_options')) wp_die('Accès refusé.');
+        check_admin_referer('parcs_ht_faq_csv_configure_site');
+        $current = self::site_code();
+        if (self::has_site_items($current)) self::error_redirect('Des fiches utilisent déjà ce code FAQ. Il ne peut pas être remplacé ici.');
+        $code = self::normalize_site_code(isset($_POST['site_code']) ? wp_unslash($_POST['site_code']) : '');
+        if ($code === '') self::error_redirect('Indiquez le préfixe de ce site : une lettre suivie de 15 lettres ou chiffres au maximum.');
+        if ($code !== $current) update_option(self::SITE_CODE_OPTION, $code, false);
+        if (self::site_code() !== $code) self::error_redirect('Impossible d’enregistrer le code FAQ. Actualisez la page.');
+        delete_transient(self::preview_key());
+        self::redirect();
+    }
+
+    private static function belongs_to_site($id, $site_code) {
+        $id = strtoupper((string)$id);
+        return $site_code !== '' && preg_match('/^[A-Z0-9][A-Z0-9_-]{2,80}$/D', $id)
+            && strpos($id, $site_code . '-') === 0;
+    }
+
+    private static function items_fingerprint($settings) {
+        return hash('sha256', wp_json_encode((array)($settings['items'] ?? array())));
     }
 
     private static function preview_key() {
@@ -152,7 +197,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
         foreach ($aliases as $language => $headers) {
             $urls[$language] = self::safe_public_url(self::value_from($row, $headers, ''));
         }
-        if ($urls['fr'] === '') {
+        if ($urls['fr'] === '' && !isset($row['Version export FAQ'])) {
             $urls['fr'] = self::safe_public_url(self::value_from($row, array('Source principale','Source'), ''));
         }
         return $urls;
@@ -266,8 +311,9 @@ final class Parcs_HT_FAQ_CSV_1191 {
         foreach (array(',', ';', "\t") as $delimiter) {
             $handle = fopen($path, 'rb');
             if (!$handle) continue;
+            if (fread($handle, 3) !== "\xEF\xBB\xBF") rewind($handle);
             $found = false;
-            for ($i = 0; $i < 15 && ($row = fgetcsv($handle, 0, $delimiter)) !== false; $i++) {
+            for ($i = 0; $i < 15 && ($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false; $i++) {
                 if (isset($row[0])) $row[0] = self::strip_bom($row[0]);
                 if (in_array('ID stable', array_map('trim', $row), true)) { $found = true; break; }
             }
@@ -282,12 +328,13 @@ final class Parcs_HT_FAQ_CSV_1191 {
         if ($delimiter === '') self::error_redirect('Format CSV non reconnu : la colonne « ID stable » est introuvable.');
         $handle = fopen($path, 'rb');
         if (!$handle) self::error_redirect('Impossible de lire le fichier CSV.');
+        if (fread($handle, 3) !== "\xEF\xBB\xBF") rewind($handle);
 
         $headers = null;
         $records = array();
         $seen = array();
         $row_number = 0;
-        while (($cells = fgetcsv($handle, 0, $delimiter)) !== false) {
+        while (($cells = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
             $row_number++;
             if ($row_number > self::MAX_ROWS + 20) { fclose($handle); self::error_redirect('Le CSV contient trop de lignes.'); }
             if (isset($cells[0])) $cells[0] = self::strip_bom($cells[0]);
@@ -313,9 +360,18 @@ final class Parcs_HT_FAQ_CSV_1191 {
             $record = array();
             foreach ($headers as $index => $header) if ($header !== '') $record[$header] = $cells[$index] ?? '';
 
+            if (isset($record['Code du site']) && self::normalize_site_code($record['Code du site']) !== $park_code) {
+                fclose($handle);
+                self::error_redirect('Le CSV a été exporté pour un autre site ou le code du site est vide. Import annulé.');
+            }
+            if (isset($record['Version export FAQ'])) {
+                if ($record['Version export FAQ'] !== self::EXPORT_VERSION) { fclose($handle); self::error_redirect('Version d’export FAQ non reconnue.'); }
+                $record = array_map(array(__CLASS__, 'decode_export_cell'), $record);
+            }
+
             $id = strtoupper(trim((string)($record['ID stable'] ?? '')));
             if ($id === '') continue;
-            if (strpos($id, $park_code . '-') !== 0) { fclose($handle); self::error_redirect('Le CSV contient une fiche d’un autre parc (' . $id . '). Import annulé.'); }
+            if (!self::belongs_to_site($id, $park_code)) { fclose($handle); self::error_redirect('Le CSV contient une fiche d’un autre parc (' . $id . '). Import annulé.'); }
             if (isset($seen[$id])) { fclose($handle); self::error_redirect('Le CSV contient un ID stable dupliqué : ' . $id . '.'); }
             $seen[$id] = true;
             $records[] = $record;
@@ -331,8 +387,8 @@ final class Parcs_HT_FAQ_CSV_1191 {
         check_admin_referer('parcs_ht_faq_csv_preview');
         delete_transient(self::preview_key());
 
-        $park_code = isset($_POST['park_code']) ? strtoupper(sanitize_text_field(wp_unslash($_POST['park_code']))) : '';
-        if (!in_array($park_code, array('MDS','FDS'), true)) self::error_redirect('Choisissez le parc correspondant au CSV.');
+        $park_code = self::site_code();
+        if ($park_code === '') self::error_redirect('Configurez d’abord le code FAQ de ce site.');
         if (empty($_FILES['faq_csv']) || !is_array($_FILES['faq_csv'])) self::error_redirect('Choisissez un fichier CSV.');
         $file = $_FILES['faq_csv'];
         if ((int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) self::error_redirect('Le téléversement du CSV a échoué.');
@@ -344,6 +400,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
         if ($path === '' || !is_uploaded_file($path)) self::error_redirect('Fichier CSV temporaire invalide.');
 
         $records = self::parse_csv($path, $park_code);
+        $items_fingerprint = self::items_fingerprint(self::raw_settings());
         $current = Parcs_HT_FAQ::settings();
         $current_index = array();
         foreach ((array)($current['items'] ?? array()) as $item) {
@@ -356,6 +413,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
             $item = self::import_row($record, $order);
             if (!$item) { $counts['invalid']++; continue; }
             $id = (string)$item['id'];
+            if (isset($record['Version export FAQ'], $current_index[$id]['remote_order'])) $item['remote_order'] = $current_index[$id]['remote_order'];
             $publishable = (string)$item['enabled'] === '1';
             if (!$publishable) { $change = 'blocked'; $counts['blocked']++; }
             elseif (!isset($current_index[$id])) { $change = 'new'; $counts['new']++; }
@@ -369,6 +427,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
             'created_at'=>time(),
             'park_code'=>$park_code,
             'source_name'=>$name,
+            'items_fingerprint'=>$items_fingerprint,
             'counts'=>$counts,
             'rows'=>$rows,
         ), self::PREVIEW_TTL);
@@ -397,18 +456,24 @@ final class Parcs_HT_FAQ_CSV_1191 {
         $preview = get_transient(self::preview_key());
         if (!is_array($preview) || empty($preview['rows'])) self::error_redirect('L’aperçu CSV a expiré. Importez à nouveau le fichier.');
 
+        $site_code = self::site_code();
+        if ($site_code === '' || ($preview['park_code'] ?? '') !== $site_code) self::error_redirect('Ce fichier ne correspond pas au site actuel. Relancez l’analyse.');
+        $settings = self::raw_settings();
+        if (!hash_equals(self::items_fingerprint($settings), (string)($preview['items_fingerprint'] ?? ''))) self::error_redirect('La FAQ a changé depuis l’aperçu. Relancez l’analyse.');
+
         $selected = array();
         if (isset($_POST['selected']) && is_array($_POST['selected'])) $selected = array_values(array_unique(array_map('sanitize_text_field', wp_unslash($_POST['selected']))));
         if (!$selected) self::error_redirect('Aucune modification n’a été sélectionnée.');
 
-        $settings = self::raw_settings();
         $index = array();
         foreach ((array)($settings['items'] ?? array()) as $item) if (is_array($item) && !empty($item['id'])) $index[(string)$item['id']] = $item;
         $applied = 0;
         foreach ((array)$preview['rows'] as $row) {
             if (!is_array($row) || empty($row['publishable']) || !isset($row['item']) || !is_array($row['item'])) continue;
             $id = (string)($row['id'] ?? '');
-            if ($id === '' || !in_array($id, $selected, true)) continue;
+            if (!in_array($id, $selected, true)) continue;
+            if (!self::belongs_to_site($id, $site_code) || ($row['item']['id'] ?? '') !== $id) self::error_redirect('Une fiche sélectionnée ne correspond pas au site actuel. Import annulé.');
+            if (isset($index[$id]) && hash_equals(self::item_fingerprint($index[$id]), self::item_fingerprint($row['item']))) continue;
             $index[$id] = $row['item'];
             $applied++;
         }
@@ -433,6 +498,75 @@ final class Parcs_HT_FAQ_CSV_1191 {
         self::redirect(array('csv_imported'=>(string)$applied));
     }
 
+    // Only the FAQ content is exported, never the serialized option or Google connection settings.
+    private static function export_record($item, $site_code) {
+        $row = array(
+            'Version export FAQ'=>self::EXPORT_VERSION,
+            'Code du site'=>$site_code,
+            'ID stable'=>strtoupper((string)$item['id']),
+            'Priorité'=>$item['priority'] ?? '',
+            'Catégorie'=>$item['category'] ?? '',
+            'Catégorie EN'=>$item['category_label']['en'] ?? '',
+            'Catégorie DE'=>$item['category_label']['de'] ?? '',
+            'Usage / visibilité'=>$item['visibility'] ?? '',
+            'Statut'=>$item['status'] ?? '',
+            'Donnée dynamique ?'=>$item['dynamic'] ?? '',
+            'Source principale'=>$item['source_url'] ?? '',
+            'Mode FAQ'=>$item['response_mode'] ?? '',
+            'Vérifié le'=>$item['verified'] ?? '',
+            'Notes / garde-fou'=>$item['notes'] ?? '',
+        );
+        foreach (array('fr'=>'FR','en'=>'EN','de'=>'DE') as $language => $suffix) {
+            $row['Question canonique ' . $suffix] = $item['question'][$language] ?? '';
+            $row['Réponse courte ' . $suffix] = $item['answer'][$language] ?? '';
+            $row['Variantes / formulations IA ' . $suffix] = implode(' | ', (array)($item['variants'][$language] ?? array()));
+            $row['Lien de redirection ' . $suffix] = $item['public_url'][$language] ?? '';
+            $row['Libellé du lien ' . $suffix] = $item['link_label'][$language] ?? '';
+            $row['Texte bouton ' . $suffix] = $item['button_label'][$language] ?? '';
+        }
+        return $row;
+    }
+
+    private static function encode_export_cell($value) {
+        $value = (string)$value;
+        return preg_match('/^(?:[\x00-\x20]*[=+\-@]|[\x09\x0A\x0D]|\x27)/', $value) ? "'" . $value : $value;
+    }
+
+    private static function decode_export_cell($value) {
+        $value = (string)$value;
+        $tail = substr($value, 1);
+        return substr($value, 0, 1) === "'" && self::encode_export_cell($tail) !== $tail ? $tail : $value;
+    }
+
+    public static function export_csv() {
+        if (!current_user_can('manage_options')) wp_die('Accès refusé.');
+        check_admin_referer('parcs_ht_faq_csv_export');
+        $site_code = self::site_code();
+        if ($site_code === '') self::error_redirect('Configurez d’abord le code FAQ de ce site.');
+        $settings = self::raw_settings();
+        $records = array();
+        foreach ((array)($settings['items'] ?? array()) as $item) {
+            if (is_array($item) && (string)($item['enabled'] ?? '') === '1' && self::belongs_to_site($item['id'] ?? '', $site_code)) $records[] = self::export_record($item, $site_code);
+        }
+        if (count($records) > self::MAX_ROWS) self::error_redirect('La FAQ contient plus de 2 000 fiches. Réduisez le périmètre avant l’export.');
+        $output = fopen('php://temp', 'w+b');
+        if (!$output) self::error_redirect('Impossible de générer le CSV.');
+        fwrite($output, "\xEF\xBB\xBF");
+        fputcsv($output, array_keys(self::export_record(array('id'=>''), $site_code)), ';', '"', '');
+        foreach ($records as $record) fputcsv($output, array_map(array(__CLASS__, 'encode_export_cell'), $record), ';', '"', '');
+        if (ftell($output) > self::MAX_BYTES) {
+            fclose($output);
+            self::error_redirect('L’export dépasse 5 Mo et ne peut pas être réimporté tel quel.');
+        }
+        rewind($output);
+        nocache_headers();
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="faq-' . strtolower($site_code) . '-' . gmdate('Ymd-His') . '.csv"');
+        fpassthru($output);
+        fclose($output);
+        exit;
+    }
+
     private static function change_label($change) {
         $map = array('new'=>'Nouvelle','modified'=>'Modifiée','unchanged'=>'Identique','blocked'=>'Non publiable');
         return $map[$change] ?? $change;
@@ -448,6 +582,9 @@ final class Parcs_HT_FAQ_CSV_1191 {
         $revisions = get_option(Parcs_HT_FAQ::REVISIONS_OPTION, array());
         if (!is_array($revisions)) $revisions = array();
         $error = self::notice();
+        $site_code = self::site_code();
+        $unexported = 0;
+        foreach ($items as $item) if (is_array($item) && ((string)($item['enabled'] ?? '') !== '1' || !self::belongs_to_site($item['id'] ?? '', $site_code))) $unexported++;
         $enabled_count = 0;
         foreach ($items as $item) if (is_array($item) && (string)($item['enabled'] ?? '0') === '1') $enabled_count++;
         ?>
@@ -475,16 +612,41 @@ final class Parcs_HT_FAQ_CSV_1191 {
                 </section>
 
                 <section class="postbox" style="padding:18px;">
-                    <h2 style="margin-top:0;">Importer la FAQ depuis un CSV</h2>
+                    <h2 style="margin-top:0;">Import / export FAQ</h2>
+                    <?php if ($site_code === '') : ?>
+                    <p>Associez une seule fois la FAQ à ce site. Utilisez le préfixe situé avant le premier tiret des identifiants stables de votre onglet Google Sheets (par exemple MDS ou FDS). Vérifiez-le avant l’enregistrement.</p>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <input type="hidden" name="action" value="parcs_ht_faq_csv_configure_site">
+                        <?php wp_nonce_field('parcs_ht_faq_csv_configure_site'); ?>
+                        <label><strong>Code FAQ du site</strong> <input type="text" name="site_code" maxlength="16" required></label>
+                        <button type="submit" class="button button-primary">Associer à ce site</button>
+                    </form>
+                    <?php else : ?>
+                    <p><strong>Code FAQ de ce site :</strong> <?php echo esc_html($site_code); ?></p>
+                    <?php if (!self::has_site_items($site_code)) : ?>
+                    <details><summary>Corriger le code avant le premier import</summary>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <input type="hidden" name="action" value="parcs_ht_faq_csv_configure_site">
+                        <?php wp_nonce_field('parcs_ht_faq_csv_configure_site'); ?>
+                        <p><label>Nouveau code <input type="text" name="site_code" maxlength="16" required></label> <button type="submit" class="button">Enregistrer le code</button></p>
+                    </form></details>
+                    <?php endif; ?>
+                    <?php if ($unexported > 0) : ?><p class="description"><?php echo esc_html((string)$unexported); ?> fiche(s) désactivée(s), héritée(s) ou hors de ce site ne seront pas exportées et resteront inchangées.</p><?php endif; ?>
+                    <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                        <input type="hidden" name="action" value="parcs_ht_faq_csv_export">
+                        <?php wp_nonce_field('parcs_ht_faq_csv_export'); ?>
+                        <p><button type="submit" class="button">Télécharger le CSV de la FAQ</button></p>
+                    </form>
+                    <p class="description">Le CSV contient les fiches publiables de ce site et leurs traductions, pas les réglages ni les identifiants de connexion. Conservez les ID stables lors de vos modifications.</p>
                     <p>Dans Google Sheets : ouvrez l’onglet du parc puis <strong>Fichier → Télécharger → Valeurs séparées par des virgules (.csv)</strong>. Importez ensuite ce fichier ici.</p>
                     <form method="post" enctype="multipart/form-data" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
                         <input type="hidden" name="action" value="parcs_ht_faq_csv_preview">
                         <?php wp_nonce_field('parcs_ht_faq_csv_preview'); ?>
-                        <p><label><strong>Parc du fichier</strong><br><select name="park_code"><option value="MDS">Montagne des Singes (MDS)</option><option value="FDS">Forêt des Singes (FDS)</option></select></label></p>
                         <p><label><strong>Fichier CSV</strong><br><input type="file" name="faq_csv" accept=".csv,text/csv" required></label></p>
                         <p><button type="submit" class="button button-primary">Analyser le CSV</button></p>
                     </form>
-                    <p class="description">L’analyse ne modifie rien. L’extension vérifie le parc, les colonnes, les IDs et les statuts avant d’afficher un aperçu.</p>
+                    <p class="description">L’analyse ne modifie rien. Le fichier doit correspondre au site. Une validation distincte est requise et aucune fiche absente du CSV n’est supprimée.</p>
+                    <?php endif; ?>
                 </section>
 
                 <section class="postbox" style="padding:18px;">

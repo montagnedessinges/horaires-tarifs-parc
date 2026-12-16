@@ -1,3 +1,10 @@
+## 1.21.19 — Import et export CSV de la FAQ
+
+- Configure une seule fois le code FAQ dans chaque installation WordPress. L’import refuse les fichiers d’un autre site sans imposer de noms de domaines ou de parcs.
+- Ajoute l’export des fiches publiables en français, anglais et allemand. Les réglages de connexion, les fiches masquées et les identifiants de connexion ne sont pas exportés.
+- Les CSV Google Sheets existants restent compatibles. L’analyse précède l’application ; les fiches absentes restent inchangées et les aperçus périmés sont refusés.
+- Ne modifie ni les données publiées, ni les formulaires de contact/devis, ni les horaires et tarifs déjà enregistrés.
+
 ## 1.21.18 — Visibilité des saisons et retrait des exports publics statiques
 
 - Les sélecteurs annuels utilisent les modules autorisés par la politique canonique ; tarifs et horaires groupes restent indépendants des horaires visiteurs. Un enregistrement partiel ne remet pas à zéro la date de retrait.
