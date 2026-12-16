@@ -311,6 +311,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
         foreach (array(',', ';', "\t") as $delimiter) {
             $handle = fopen($path, 'rb');
             if (!$handle) continue;
+            if (fread($handle, 3) !== "\xEF\xBB\xBF") rewind($handle);
             $found = false;
             for ($i = 0; $i < 15 && ($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false; $i++) {
                 if (isset($row[0])) $row[0] = self::strip_bom($row[0]);
