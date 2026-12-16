@@ -78,7 +78,8 @@ $item = array(
     'link_label'=>array('fr'=>'','en'=>'','de'=>''), 'button_label'=>array('fr'=>'','en'=>'','de'=>''), 'response_mode'=>'direct',
     'verified'=>'29/09/2026', 'status'=>'Validé', 'notes'=>'', 'enabled'=>'1', 'remote_order'=>0,
 );
-$preview = array('created_at'=>time(),'park_code'=>'MDS','source_name'=>'faq.csv','counts'=>array('new'=>1),'rows'=>array(array('id'=>'MDS-TEST-001','change'=>'new','publishable'=>true,'item'=>$item)));
+$GLOBALS['options'][Parcs_HT_FAQ_CSV_1191::SITE_CODE_OPTION] = 'MDS';
+$preview = array('created_at'=>time(),'park_code'=>'MDS','items_fingerprint'=>hash('sha256', wp_json_encode((array)(get_option('parcs_ht_faq')['items'] ?? array()))),'source_name'=>'faq.csv','counts'=>array('new'=>1),'rows'=>array(array('id'=>'MDS-TEST-001','change'=>'new','publishable'=>true,'item'=>$item)));
 set_transient('parcs_ht_faq_csv_preview_1', $preview, 1800);
 $before_import = get_option('parcs_ht_faq');
 $GLOBALS['fail_write'] = 'parcs_ht_faq_revisions';
@@ -136,7 +137,7 @@ ensure(strpos($cta_en, 'href="https://example.org/en/action"') !== false && strp
 ensure(strpos($cta_de, 'href="https://example.org/de/action"') !== false && strpos($cta_de, '>Link öffnen</a>') !== false, 'DE CTA URL or label missing');
 
 $blocked = $item; $blocked['status'] = 'À valider'; $blocked['enabled'] = '0'; $blocked['answer']['fr'] = 'Ne doit pas remplacer.';
-set_transient('parcs_ht_faq_csv_preview_1', array('rows'=>array(array('id'=>'MDS-TEST-001','change'=>'blocked','publishable'=>false,'item'=>$blocked))), 1800);
+set_transient('parcs_ht_faq_csv_preview_1', array('park_code'=>'MDS','items_fingerprint'=>hash('sha256', wp_json_encode(get_option('parcs_ht_faq')['items'])),'rows'=>array(array('id'=>'MDS-TEST-001','change'=>'blocked','publishable'=>false,'item'=>$blocked))), 1800);
 call_static('Parcs_HT_FAQ_CSV_1191', 'apply_csv', array('selected'=>array('MDS-TEST-001')), false);
 ensure(get_option('parcs_ht_faq')['items'][0]['answer']['fr'] === 'Réponse.', 'Blocked row overwrote public answer');
 
