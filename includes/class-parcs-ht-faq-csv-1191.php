@@ -387,6 +387,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
         if ($path === '' || !is_uploaded_file($path)) self::error_redirect('Fichier CSV temporaire invalide.');
 
         $records = self::parse_csv($path, $park_code);
+        $items_fingerprint = self::items_fingerprint(self::raw_settings());
         $current = Parcs_HT_FAQ::settings();
         $current_index = array();
         foreach ((array)($current['items'] ?? array()) as $item) {
@@ -399,6 +400,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
             $item = self::import_row($record, $order);
             if (!$item) { $counts['invalid']++; continue; }
             $id = (string)$item['id'];
+            if (isset($record['Version export FAQ'], $current_index[$id]['remote_order'])) $item['remote_order'] = $current_index[$id]['remote_order'];
             $publishable = (string)$item['enabled'] === '1';
             if (!$publishable) { $change = 'blocked'; $counts['blocked']++; }
             elseif (!isset($current_index[$id])) { $change = 'new'; $counts['new']++; }
@@ -412,7 +414,7 @@ final class Parcs_HT_FAQ_CSV_1191 {
             'created_at'=>time(),
             'park_code'=>$park_code,
             'source_name'=>$name,
-            'items_fingerprint'=>self::items_fingerprint(self::raw_settings()),
+            'items_fingerprint'=>$items_fingerprint,
             'counts'=>$counts,
             'rows'=>$rows,
         ), self::PREVIEW_TTL);
