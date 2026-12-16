@@ -75,7 +75,10 @@ $export_values = array_map(static function ($val) { return invoke('encode_export
 expect($export_values['Notes / garde-fou'] === "'=formule écrite", 'Formula-like cell escaped');
 $roundtrip = parse_test(array_keys($export), [$export_values], 'AB19', ';');
 $restored = invoke('import_row', $roundtrip[0], 0);
-expect(invoke('item_fingerprint', $item) === invoke('item_fingerprint', $restored), 'Multilingual round trip preserves actual content');
+foreach ($item as $key => $expected) {
+    if ($key === 'remote_order') continue;
+    expect(($restored[$key] ?? null) === $expected, 'CSV round-trip field: ' . $key . '; expected ' . json_encode($expected) . '; got ' . json_encode($restored[$key] ?? null));
+}
 
 $GLOBALS['opts'] = ['parcs_ht_faq_csv_site_code'=>'AB19','faq'=>['items'=>[$item]]];
 $changed = $item;
