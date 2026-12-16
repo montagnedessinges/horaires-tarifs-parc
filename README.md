@@ -19,10 +19,13 @@ Le workflow complète ces commandes avec les contrats PHP, la génération PDF e
 
 L’audit initial et le détail des correctifs 1.9.19 sont conservés dans `AUDIT-2026-08-31.md`.
 
-## FAQ 1.19.0
+## FAQ : import / export CSV
 
-**Gestion du parc → FAQ** contient les réglages d’affichage, la connexion Google Sheet, le script à copier, son manifeste en lecture seule et toutes les instructions d’installation. **Tester et utiliser ce Google Sheet** valide une nouvelle source avant de la mémoriser. Aucun redéploiement n’est nécessaire pour changer de fichier ; le compte Google du déploiement doit pouvoir le lire.
+Dans **Gestion du parc → FAQ**, associer une seule fois cette installation au préfixe de ses identifiants stables (par exemple `MDS` ou `FDS`). Le code est stocké dans ce WordPress, jamais déduit du CSV, du domaine ou d’un ancien réglage Google. Un préfixe erroné reste modifiable tant qu’aucune fiche enregistrée ne l’utilise.
 
-**Vérifier le Google Sheet** prépare un aperçu ; l’application des fiches sélectionnées reste une action distincte avec révision de sécurité. Les saisons et leurs sauvegardes ne sont pas modifiées. La FAQ est désactivée par défaut. Shortcodes : `[parc_faq]`, `[parc_faq_fr]`, `[parc_faq_en]`, `[parc_faq_de]`.
+- **Télécharger le CSV de la FAQ** exporte les fiches publiables de ce site, avec leurs champs FR/EN/DE, pas les réglages ni les identifiants de connexion. Les fiches inactives, héritées ou d’un autre préfixe sont signalées comme non exportées et restent inchangées.
+- Le CSV existant obtenu via **Fichier → Télécharger** dans Google Sheets reste accepté, y compris avec deux lignes de titre avant l'en-tête. Les anciens endpoints Google restent désactivés.
+- **Analyser le CSV** ne modifie rien. Les identifiants stables et le code du site sont contrôlés, y compris à l’application. Une prévisualisation dont la base a changé ne peut plus être appliquée.
+- **Appliquer les modifications cochées** crée une révision, ne supprime pas les fiches absentes et conserve l’ordre des fiches existantes lors d’un aller-retour du CSV WordPress. Garder les identifiants stables lors de l’édition.
 
-Voir [le guide complet](docs/FAQ-GOOGLE-SHEET.md). Les tests FAQ et ceux des sauvegardes 1.17.11 sont bloquants dans la CI PHP 7.4 / 8.1 / 8.2 / 8.3. La publication GitHub ne configure pas le compte Google ni les sites WordPress.
+La FAQ est désactivée par défaut. Shortcodes : `[parc_faq]`, `[parc_faq_fr]`, `[parc_faq_en]`, `[parc_faq_de]`. Test ciblé : `php tests/faq-csv-site-roundtrip.php`.
