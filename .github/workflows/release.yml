@@ -104,6 +104,7 @@ jobs:
           php tests/advent-ux-contract.php
           php tests/faq-1190-contract.php
           php tests/faq-1190-runtime.php
+          php tests/faq-csv-site-roundtrip.php
           php tests/admin-save-11711-runtime.php
           php tests/admin-year-context-11711-runtime.php
           php tests/ai-google-1180-contract.php
