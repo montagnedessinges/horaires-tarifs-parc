@@ -686,6 +686,13 @@ final class Parcs_HT_Advent {
         $campaign_id = isset($atts['campagne']) ? sanitize_key((string)$atts['campagne']) : '';
         $campaign = self::public_campaign($campaign_id);
         if (!$campaign) return '';
+        // The final CF7 form is injected by AJAX; enqueue its assets on the actual page.
+        // Loading them while serving the AJAX fragment alone cannot load them in the browser.
+        $final_shortcode = (string)($campaign['grand_jeu_formulaire_shortcode'] ?? '');
+        if (preg_match('/^\[contact-form-7(?:\s|\])/', $final_shortcode)) {
+            if (function_exists('wpcf7_enqueue_scripts')) wpcf7_enqueue_scripts();
+            if (function_exists('wpcf7_enqueue_styles')) wpcf7_enqueue_styles();
+        }
         self::enqueue_assets();
 
         $now = self::now($campaign);
