@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.19
+Stable tag: 1.21.20
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,9 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.20 =
+* Charge les ressources Contact Form 7 sur la page du calendrier et initialise le formulaire du grand jeu après son insertion dynamique. Empêche les soumissions natives vers la page AJAX si CF7 n’est pas initialisé. Aucune donnée de participation modifiée.
 
 = 1.21.19 =
 * Import/export CSV de la FAQ par installation, avec validation distincte et protection contre les fichiers d’un autre site.
