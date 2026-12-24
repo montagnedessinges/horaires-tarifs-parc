@@ -1,3 +1,8 @@
+## 1.21.20 — Formulaire du grand jeu de l’Avent
+
+- Charge les scripts et styles CF7 sur la page du calendrier avant l’affichage dynamique du formulaire.
+- Initialise chaque formulaire CF7 injecté par AJAX une seule fois, sans modifier le formulaire ou les données existantes. En cas d’échec, affiche un message et empêche une navigation vers une page blanche.
+
 ## 1.21.19 — Import et export CSV de la FAQ
 
 - Configure une seule fois le code FAQ dans chaque installation WordPress. L’import refuse les fichiers d’un autre site sans imposer de noms de domaines ou de parcs.
