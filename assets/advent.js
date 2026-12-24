@@ -109,8 +109,48 @@
     });
   }
 
+  // CF7 discovers only forms present when its own initial page scan runs.
+  // Both the day-detail and successful word requests insert a new form later.
+  function initFinalCf7(root){
+    var lang=root.getAttribute('data-language')||'fr';
+    var messages={
+      fr:'Le formulaire ne peut pas être initialisé. Actualisez la page avant de réessayer.',
+      en:'The form could not be initialized. Please refresh the page before trying again.',
+      de:'Das Formular konnte nicht initialisiert werden. Bitte laden Sie die Seite neu.'
+    };
+    root.querySelectorAll('.parcs-ht-advent-final-form .wpcf7 form,.parcs-ht-advent-final-form form.wpcf7-form').forEach(function(form){
+      if(form.dataset.adventCf7Bound==='1')return;
+      form.dataset.adventCf7Bound='1';
+      var ready=!!form.wpcf7;
+      if(!ready&&window.wpcf7&&typeof window.wpcf7.init==='function'){
+        try{
+          window.wpcf7.init(form);
+          ready=!!form.wpcf7;
+        }catch(error){
+          ready=false;
+        }
+      }
+      // CF7 generated in admin-ajax.php can have that endpoint as its native action.
+      // Fail closed instead of navigating to a blank AJAX response when JS is unavailable.
+      if(!ready){
+        var message=document.createElement('p');
+        message.className='parcs-ht-advent-error';
+        message.setAttribute('role','alert');
+        message.textContent=messages[lang]||messages.fr;
+        form.appendChild(message);
+        form.addEventListener('submit',function(event){
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          message.focus();
+        },true);
+        message.setAttribute('tabindex','-1');
+      }
+    });
+  }
+
   function bindDetail(root){
     tagDetail(root);
+    initFinalCf7(root);
     root.querySelectorAll('[data-advent-expand-image]').forEach(function(button){
       if(button.dataset.adventBound==='1')return;
       button.dataset.adventBound='1';
