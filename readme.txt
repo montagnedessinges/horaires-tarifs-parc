@@ -2,7 +2,7 @@
 Contributors: equipe-parcs
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.21.20
+Stable tag: 1.21.21
 
 Gestion centralisée et multilingue des horaires, calendriers, tarifs, événements, devis groupes, FAQ et outils du parc.
 
@@ -22,6 +22,9 @@ Téléversez le ZIP depuis Extensions > Ajouter une extension > Téléverser une
 Une sauvegarde du site et de la base de données reste recommandée avant toute mise à jour.
 
 == Changelog ==
+
+= 1.21.21 =
+* Correctif de compatibilité CF7 du grand jeu FDS : vérifie le règlement sur le formulaire réellement soumis, après contrôle du mot mystère et de la période. Une case obligatoire non cochée reste bloquante ; les autres validations, l’antispam et les données sont inchangés.
 
 = 1.21.20 =
 * Charge les ressources Contact Form 7 sur la page du calendrier et initialise le formulaire du grand jeu après son insertion dynamique. Empêche les soumissions natives vers la page AJAX si CF7 n’est pas initialisé. Aucune donnée de participation modifiée.
