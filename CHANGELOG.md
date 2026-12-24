@@ -1,3 +1,8 @@
+## 1.21.21 — Compatibilité CF7 du grand jeu FDS
+
+- Recontrôle l’acceptation du règlement uniquement pour le formulaire final actif FDS correspondant au shortcode configuré, avec autorisation signée et pendant la période de participation. Une case obligatoire non cochée reste bloquante ; aucune acceptation n’est fabriquée. Les autres formulaires et protections restent inchangés.
+- Cause exacte du refus parasite non établie ; correctif de compatibilité ciblé.
+
 ## 1.21.20 — Formulaire du grand jeu de l’Avent
 
 - Charge les scripts et styles CF7 sur la page du calendrier avant l’affichage dynamique du formulaire.
