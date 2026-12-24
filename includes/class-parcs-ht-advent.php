@@ -30,6 +30,7 @@ final class Parcs_HT_Advent {
         add_action('wp_ajax_' . self::AJAX_WORD, array(__CLASS__, 'ajax_validate_word'));
         add_action('wp_ajax_nopriv_' . self::AJAX_WORD, array(__CLASS__, 'ajax_validate_word'));
 
+        add_filter('wpcf7_acceptance', array(__CLASS__, 'final_cf7_acceptance'), PHP_INT_MAX, 2);
         self::register_shortcodes();
     }
 
@@ -888,6 +889,76 @@ final class Parcs_HT_Advent {
             <div data-advent-word-message aria-live="polite"></div>
         </section>
         <?php return ob_get_clean();
+    }
+
+
+    /**
+     * CF7 acceptance compatibility for the configured FDS final form only.
+     * When the default acceptance hook rejects the submission, re-evaluate the
+     * actual submitted form's consent tags and raw values, never another form's
+     * global context. All other validation and antispam hooks remain unchanged.
+     */
+    public static function final_cf7_acceptance($accepted, $submission = null) {
+        if ($accepted || self::installation_park_code() !== 'fds') return $accepted;
+        if (!is_object($submission) || !method_exists($submission, 'get_contact_form')) return $accepted;
+        $form = $submission->get_contact_form();
+        if (!is_object($form) || !method_exists($form, 'id') || !method_exists($form, 'hash') ||
+            !method_exists($form, 'scan_form_tags') || !method_exists($form, 'prop')) return $accepted;
+        $campaign = self::current_campaign();
+        if (!$campaign) return $accepted;
+        if (!self::final_cf7_matches($form, (string)($campaign['grand_jeu_formulaire_shortcode'] ?? ''))) return $accepted;
+
+        $open = self::grand_open_at($campaign);
+        $close = self::grand_close_at($campaign);
+        $now = self::now($campaign);
+        if (!$open || !$close || $now < $open || $now > $close) return $accepted;
+        $id = (string)$campaign['campagne_id'];
+        $token = self::authorized_cookie_token($id);
+        if ($token === '' || !self::verify_authorization_token($token, $id)) return $accepted;
+
+        return self::final_cf7_recheck_consent($form, $submission) ? true : $accepted;
+    }
+
+    private static function final_cf7_matches($form, $shortcode) {
+        if (!preg_match('/^\[contact-form-7\s+([^\]]+)\]$/i', trim($shortcode), $match)) return false;
+        $attrs = shortcode_parse_atts($match[1]);
+        if (!is_array($attrs) || !isset($attrs['id'])) return false;
+        $id = (string)$attrs['id'];
+        if (ctype_digit($id) && (string)$form->id() === $id) return true;
+        return preg_match('/^[a-f0-9]{7,40}$/i', $id) === 1 &&
+            hash_equals(strtolower((string)$form->hash(strlen($id))), strtolower($id));
+    }
+
+    private static function final_cf7_recheck_consent($form, $submission) {
+        $template = $form->prop('form');
+        if (!is_string($template) || !function_exists('wpcf7_superglobal_post')) return false;
+        $all_tags = $form->scan_form_tags();
+        if (!is_array($all_tags)) return false;
+        $required = array();
+        foreach ($all_tags as $tag) {
+            if (is_object($tag) && isset($tag->type, $tag->name)) $required[$tag->name] = $tag->type;
+        }
+        // Only the simple contest form defined by the administrator.
+        if (($required['prenom'] ?? '') !== 'text*' || ($required['nom'] ?? '') !== 'text*' ||
+            ($required['email'] ?? '') !== 'email*') return false;
+        $tags = $form->scan_form_tags(array('type' => 'acceptance'));
+        if (!is_array($tags)) return false;
+        // If there is an explicit acceptance tag which CF7 did not parse, fail closed.
+        if (!$tags && preg_match('/\[\s*acceptance(?:\s|\*|\])/i', $template)) return false;
+        foreach ($tags as $tag) {
+            if (!is_object($tag) || ($tag->name ?? '') !== 'reglement' ||
+                !method_exists($tag, 'has_option')) return false;
+            $value = wpcf7_superglobal_post($tag->name);
+            // Normal CF7 checkbox sends the scalar string "1". Never fabricate it.
+            $checked = is_scalar($value) && (string)$value === '1';
+            if (!$tag->has_option('optional') &&
+                ($tag->has_option('invert') ? $checked : !$checked)) return false;
+            if ($checked && method_exists($submission, 'add_consent')) {
+                $content = trim((string)($tag->content ?? ''));
+                if ($content !== '') $submission->add_consent($tag->name, $content);
+            }
+        }
+        return true;
     }
 
     private static function render_final_form($campaign, $language) {
