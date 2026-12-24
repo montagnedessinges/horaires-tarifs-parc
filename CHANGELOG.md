@@ -1,8 +1,3 @@
-## 1.21.21 — Compatibilité CF7 du grand jeu FDS
-
-- Corrige le refus d’acceptation parasite uniquement pour le formulaire final configuré FDS 2026 sans champ d’acceptation, dans la période d’ouverture et avec autorisation signée valide. Les autres champs, les protections antispam et la configuration des envois restent inchangés.
-- Cause du refus tiers non établie ; le correctif est transitoire et ne s’applique pas aux autres formulaires.
-
 ## 1.21.20 — Formulaire du grand jeu de l’Avent
 
 - Charge les scripts et styles CF7 sur la page du calendrier avant l’affichage dynamique du formulaire.
