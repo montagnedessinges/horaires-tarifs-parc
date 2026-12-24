@@ -30,6 +30,7 @@ final class Parcs_HT_Advent {
         add_action('wp_ajax_' . self::AJAX_WORD, array(__CLASS__, 'ajax_validate_word'));
         add_action('wp_ajax_nopriv_' . self::AJAX_WORD, array(__CLASS__, 'ajax_validate_word'));
 
+        add_filter('wpcf7_acceptance', array(__CLASS__, 'final_cf7_acceptance'), PHP_INT_MAX, 2);
         self::register_shortcodes();
     }
 
@@ -888,6 +889,63 @@ final class Parcs_HT_Advent {
             <div data-advent-word-message aria-live="polite"></div>
         </section>
         <?php return ob_get_clean();
+    }
+
+
+    /**
+     * Temporary compatibility fix for the 2026 FDS final form without consent tags.
+     * CF7's acceptance hook may be rejected by another filter even when the actual
+     * submitted form defines no acceptance control. Do not alter field validation,
+     * spam checks, other form IDs, required consent, campaigns or installations.
+     */
+    public static function final_cf7_acceptance($accepted, $submission = null) {
+        if ($accepted || self::installation_park_code() !== 'fds') return $accepted;
+        if (!is_object($submission) || !method_exists($submission, 'get_contact_form')) return $accepted;
+        $form = $submission->get_contact_form();
+        if (!is_object($form) || !method_exists($form, 'id') || !method_exists($form, 'hash') ||
+            !method_exists($form, 'scan_form_tags') || !method_exists($form, 'prop')) return $accepted;
+
+        $campaign = self::current_campaign();
+        if (!$campaign || (string)($campaign['annee'] ?? '') !== '2026') return $accepted;
+        if (!self::final_cf7_matches($form, (string)($campaign['grand_jeu_formulaire_shortcode'] ?? ''))) return $accepted;
+
+        $open = self::grand_open_at($campaign);
+        $close = self::grand_close_at($campaign);
+        $now = self::now($campaign);
+        if (!$open || !$close || $now < $open || $now > $close) return $accepted;
+        $id = (string)$campaign['campagne_id'];
+        $token = self::authorized_cookie_token($id);
+        if ($token === '' || !self::verify_authorization_token($token, $id)) return $accepted;
+
+        // The form must actually contain no acceptance tag, including an optional
+        // tag. Leave all other forms and any explicit consent policy untouched.
+        if (!self::final_cf7_has_no_acceptance($form)) return $accepted;
+        return true;
+    }
+
+    private static function final_cf7_matches($form, $shortcode) {
+        if (!preg_match('/^\[contact-form-7\s+([^\]]+)\]$/i', trim($shortcode), $match)) return false;
+        $attrs = shortcode_parse_atts($match[1]);
+        if (!is_array($attrs) || !isset($attrs['id'])) return false;
+        $id = (string)$attrs['id'];
+        if (ctype_digit($id) && (string)$form->id() === $id) return true;
+        return preg_match('/^[a-f0-9]{7,40}$/i', $id) === 1 &&
+            hash_equals(strtolower((string)$form->hash(strlen($id))), strtolower($id));
+    }
+
+    private static function final_cf7_has_no_acceptance($form) {
+        $template = $form->prop('form');
+        if (!is_string($template) || preg_match('/\[\s*acceptance(?:\s|\*|\])/i', $template)) return false;
+        $tags = $form->scan_form_tags(array('type' => 'acceptance'));
+        if (!is_array($tags) || count($tags) !== 0) return false;
+        // This is the exact simple contest form, not a generic acceptance bypass.
+        $required = array();
+        foreach ($form->scan_form_tags() as $tag) {
+            if (is_object($tag) && isset($tag->type, $tag->name)) $required[$tag->name] = $tag->type;
+        }
+        return ($required['prenom'] ?? '') === 'text*' &&
+            ($required['nom'] ?? '') === 'text*' &&
+            ($required['email'] ?? '') === 'email*';
     }
 
     private static function render_final_form($campaign, $language) {
